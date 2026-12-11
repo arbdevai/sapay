@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.arbdev.sapay.data.model.*
 import com.arbdev.sapay.data.preferences.AppPreferences
+import com.arbdev.sapay.data.preferences.PendingPaymentLocal
 import com.arbdev.sapay.data.repository.BillingRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,8 +31,25 @@ data class BillingUiState(
     val statusMessage: String? = null,
     val storeConfig: StoreConfig = StoreConfig(),
     val banners: List<BannerItem> = defaultPromoBanners,
-    val isLoadingBanners: Boolean = false
-)
+    val isLoadingBanners: Boolean = false,
+    val pendingLocal: PendingPaymentLocal? = null,
+    val isLoadingTransaction: Boolean = false
+) {
+    val hasPendingPayment: Boolean
+        get() = !isPaymentSuccess && (
+            (currentPayment != null && !currentPayment.trxCode.isNullOrBlank() &&
+                !isSettledStatus(currentPayment.paymentStatus) && !isExpiredStatus(currentPayment.paymentStatus)) ||
+                pendingLocal != null
+            )
+}
+
+fun isSettledStatus(status: String?): Boolean =
+    status.equals("settle", true) || status.equals("success", true) || status.equals("paid", true)
+
+fun isExpiredStatus(status: String?): Boolean {
+    val v = status?.lowercase() ?: return false
+    return v.contains("expire") || v.contains("cancel") || v.contains("fail") || v.contains("deny") || v.contains("dismantle")
+}
 
 class BillingViewModel(
     private val repository: BillingRepository,
@@ -42,9 +60,72 @@ class BillingViewModel(
     val uiState: StateFlow<BillingUiState> = _uiState.asStateFlow()
 
     init {
+        observePendingPayment()
         loadSavedCustomer()
         observeStoreConfig()
         loadBanners()
+    }
+
+    private fun observePendingPayment() {
+        viewModelScope.launch {
+            preferences.pendingPayment.collect { pending ->
+                _uiState.value = _uiState.value.copy(pendingLocal = pending)
+            }
+        }
+    }
+
+    private suspend fun persistPending(payment: CurrentPaymentResult) {
+        val trx = payment.trxCode
+        if (trx.isNullOrBlank()) return
+        if (isSettledStatus(payment.paymentStatus) || isExpiredStatus(payment.paymentStatus)) {
+            preferences.clearPendingPayment()
+            return
+        }
+        val customer = _uiState.value.customerInfo
+        preferences.savePendingPayment(
+            PendingPaymentLocal(
+                trxCode = trx,
+                paymentMethod = payment.paymentMethod ?: "",
+                amount = payment.grandTotal ?: 0.0,
+                customerQuery = customer?.customerId ?: customer?.phoneNumber
+                    ?: _uiState.value.pendingLocal?.customerQuery
+                    ?: _uiState.value.queryInput.trim(),
+                customerId = payment.customerIdString ?: customer?.id
+                    ?: _uiState.value.pendingLocal?.customerId ?: "",
+                savedAtMillis = System.currentTimeMillis()
+            )
+        )
+    }
+
+    /** Ambil transaksi aktif dari server (kode yang sama, bukan transaksi baru). */
+    fun refreshTransaction() {
+        val customerId = _uiState.value.customerInfo?.id
+            ?: _uiState.value.currentPayment?.customerIdString
+            ?: _uiState.value.pendingLocal?.customerId?.ifBlank { null }
+        if (customerId.isNullOrBlank()) {
+            // Belum tahu ID internal: cek tagihan dulu, checkBill akan mengambil transaksi aktif.
+            val q = _uiState.value.pendingLocal?.customerQuery?.ifBlank { null }
+                ?: _uiState.value.queryInput.trim().ifBlank { null }
+            if (q != null) checkBill(q)
+            return
+        }
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoadingTransaction = true)
+            repository.getCurrentPayment(customerId).fold(
+                onSuccess = { payment ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoadingTransaction = false,
+                        currentPayment = payment,
+                        isPaymentSuccess = _uiState.value.isPaymentSuccess || isSettledStatus(payment.paymentStatus)
+                    )
+                    persistPending(payment)
+                },
+                onFailure = {
+                    // Gagal ambil (offline/server): pending lokal tetap disimpan, jangan dihapus.
+                    _uiState.value = _uiState.value.copy(isLoadingTransaction = false)
+                }
+            )
+        }
     }
 
     private fun observeStoreConfig() {
@@ -147,6 +228,8 @@ class BillingViewModel(
 
                         // Fetch available packages for this customer
                         fetchAvailablePackages(customer.customerId, customer.mitraId)
+                        // Ambil transaksi aktif agar pembayaran pending lama ketemu lagi
+                        customer.id?.let { refreshTransactionFor(it) }
                     } else {
                         _uiState.value = _uiState.value.copy(
                             isLoading = false,
@@ -170,6 +253,20 @@ class BillingViewModel(
                     }
                 }
             )
+        }
+    }
+
+    private fun refreshTransactionFor(customerId: String) {
+        viewModelScope.launch {
+            repository.getCurrentPayment(customerId).onSuccess { payment ->
+                if (!payment.trxCode.isNullOrBlank()) {
+                    _uiState.value = _uiState.value.copy(
+                        currentPayment = payment,
+                        isPaymentSuccess = _uiState.value.isPaymentSuccess || isSettledStatus(payment.paymentStatus)
+                    )
+                    persistPending(payment)
+                }
+            }
         }
     }
 
@@ -259,6 +356,7 @@ class BillingViewModel(
             result.fold(
                 onSuccess = { response ->
                     if (response.message == "Tagihan sudah lunas.") {
+                        preferences.clearPendingPayment()
                         _uiState.value = _uiState.value.copy(
                             isLoading = false,
                             isPaymentSuccess = true,
@@ -271,8 +369,10 @@ class BillingViewModel(
                             onSuccess = { paymentData ->
                                 _uiState.value = _uiState.value.copy(
                                     isLoading = false,
-                                    currentPayment = paymentData
+                                    currentPayment = paymentData,
+                                    isPaymentSuccess = false
                                 )
+                                persistPending(paymentData)
                                 onReadyToPay()
                             },
                             onFailure = { error ->
@@ -302,13 +402,15 @@ class BillingViewModel(
             val targetTrx = trxCode.ifBlank { currentPay?.trxCode ?: "" }
             val customerId = currentPay?.customerIdString
                 ?: customer?.id
+                ?: _uiState.value.pendingLocal?.customerId
                 ?: ""
+            val effectiveTrx = targetTrx.ifBlank { _uiState.value.pendingLocal?.trxCode ?: "" }
             val customerQuery = customer?.customerId
                 ?: customer?.phoneNumber
                 ?: _uiState.value.queryInput.trim()
 
             // 1. Call official check-payment-status API with trx_code and customer_id
-            val statusResult = repository.checkPaymentStatus(targetTrx, customerId)
+            val statusResult = repository.checkPaymentStatus(effectiveTrx, customerId)
             var settled = statusResult.getOrNull()?.isSettled == true
 
             // 2. Also check current-payment transaction
@@ -336,9 +438,11 @@ class BillingViewModel(
             }
 
             if (settled) {
+                preferences.clearPendingPayment()
                 _uiState.value = _uiState.value.copy(
                     isCheckingStatus = false,
                     isPaymentSuccess = true,
+                    currentPayment = _uiState.value.currentPayment?.copy(paymentStatus = "settle"),
                     statusMessage = "Pembayaran Berhasil! Tagihan Anda telah lunas."
                 )
             } else {

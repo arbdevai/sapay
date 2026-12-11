@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -41,7 +42,7 @@ import com.arbdev.sapay.ui.viewmodel.BillingViewModel
 import com.arbdev.sapay.ui.viewmodel.UpdateViewModel
 
 enum class MainTab {
-    BILLING, ACCOUNT
+    BILLING, TRANSACTION, ACCOUNT
 }
 
 enum class BillingSubScreen {
@@ -62,12 +63,21 @@ fun MainScreen(
     var selectedTab by remember { mutableStateOf(MainTab.BILLING) }
     var currentSubScreen by remember { mutableStateOf(BillingSubScreen.DASHBOARD) }
 
-    // System Back Gesture handling: returns to dashboard if in subscreen
-    BackHandler(enabled = currentSubScreen != BillingSubScreen.DASHBOARD) {
-        currentSubScreen = BillingSubScreen.DASHBOARD
-    }
-
     var currentNotification by remember { mutableStateOf<InAppNotificationData?>(null) }
+
+    // Back dari detail: pembayaran pending tersimpan di tab Transaksi
+    BackHandler(enabled = currentSubScreen != BillingSubScreen.DASHBOARD) {
+        if (currentSubScreen == BillingSubScreen.DETAIL && billingState.hasPendingPayment) {
+            currentNotification = InAppNotificationData(
+                message = "Pembayaran tersimpan di tab Transaksi. Anda bisa melanjutkannya kapan saja.",
+                type = NotificationType.INFO
+            )
+            currentSubScreen = BillingSubScreen.DASHBOARD
+            selectedTab = MainTab.TRANSACTION
+        } else {
+            currentSubScreen = BillingSubScreen.DASHBOARD
+        }
+    }
 
     var hasNotificationPermission by remember {
         mutableStateOf(StatusBarNotificationUtil.hasNotificationPermission(context))
@@ -97,6 +107,7 @@ fun MainScreen(
     LifecycleResumeEffect(Unit) {
         updateViewModel.checkForUpdate(manual = false)
         billingViewModel.loadBanners()
+        billingViewModel.refreshTransaction()
         hasNotificationPermission = StatusBarNotificationUtil.hasNotificationPermission(context)
         onPauseOrDispose { }
     }
@@ -127,7 +138,7 @@ fun MainScreen(
     // Notifikasi status bar saat ada transaksi menunggu pembayaran (QRIS / VA)
     LaunchedEffect(billingState.currentPayment, billingState.isPaymentSuccess, hasNotificationPermission) {
         val p = billingState.currentPayment
-        if (hasNotificationPermission && p != null && !billingState.isPaymentSuccess && p.paymentStatus != "settle") {
+        if (hasNotificationPermission && p != null && billingState.hasPendingPayment) {
             StatusBarNotificationUtil.showPendingPaymentNotification(
                 context = context,
                 customerName = billingState.customerInfo?.name ?: "Pelanggan Starlite",
@@ -199,7 +210,7 @@ fun MainScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            val showNavBar = currentSubScreen == BillingSubScreen.DASHBOARD || selectedTab == MainTab.ACCOUNT
+            val showNavBar = currentSubScreen == BillingSubScreen.DASHBOARD || selectedTab != MainTab.BILLING
 
             Box(
                 modifier = Modifier
@@ -209,7 +220,7 @@ fun MainScreen(
                 AnimatedContent(
                     targetState = selectedTab,
                     transitionSpec = {
-                        if (targetState == MainTab.ACCOUNT) {
+                        if (targetState.ordinal > initialState.ordinal) {
                             (slideInHorizontally(animationSpec = tween(280)) { width -> width / 5 } + fadeIn(animationSpec = tween(240)))
                                 .togetherWith(slideOutHorizontally(animationSpec = tween(240)) { width -> -width / 5 } + fadeOut(animationSpec = tween(200)))
                         } else {
@@ -260,6 +271,7 @@ fun MainScreen(
                                                 currentSubScreen = BillingSubScreen.CHANNELS
                                             },
                                             onViewCurrentPayment = {
+                                                billingViewModel.refreshTransaction()
                                                 currentSubScreen = BillingSubScreen.DETAIL
                                             },
                                             onReactivateClick = { billingViewModel.reactivateCustomer() },
@@ -290,7 +302,16 @@ fun MainScreen(
                                     BillingSubScreen.DETAIL -> {
                                         PaymentDetailScreen(
                                             state = billingState,
-                                            onBackClick = { currentSubScreen = BillingSubScreen.DASHBOARD },
+                                            onBackClick = {
+                                                if (billingState.hasPendingPayment) {
+                                                    currentNotification = InAppNotificationData(
+                                                        message = "Pembayaran tersimpan di tab Transaksi. Anda bisa melanjutkannya kapan saja.",
+                                                        type = NotificationType.INFO
+                                                    )
+                                                }
+                                                currentSubScreen = BillingSubScreen.DASHBOARD
+                                                selectedTab = MainTab.TRANSACTION
+                                            },
                                             onCheckStatus = billingViewModel::checkPaymentStatus,
                                             onSaveStoreConfig = billingViewModel::saveStoreConfig,
                                             onShowNotification = { msg, type ->
@@ -300,6 +321,42 @@ fun MainScreen(
                                     }
                                 }
                             }
+                        }
+                        MainTab.TRANSACTION -> {
+                            TransactionScreen(
+                                state = billingState,
+                                onContinuePayment = {
+                                    billingViewModel.refreshTransaction()
+                                    selectedTab = MainTab.BILLING
+                                    currentSubScreen = BillingSubScreen.DETAIL
+                                },
+                                onCheckStatus = {
+                                    billingViewModel.checkPaymentStatus(
+                                        billingState.currentPayment?.trxCode
+                                            ?: billingState.pendingLocal?.trxCode ?: ""
+                                    )
+                                },
+                                onCreateNewPayment = {
+                                    selectedTab = MainTab.BILLING
+                                    if (billingState.customerInfo != null) {
+                                        billingViewModel.loadPaymentChannels()
+                                        currentSubScreen = BillingSubScreen.CHANNELS
+                                    } else {
+                                        currentSubScreen = BillingSubScreen.DASHBOARD
+                                    }
+                                },
+                                onGoCheckBill = {
+                                    selectedTab = MainTab.BILLING
+                                    currentSubScreen = BillingSubScreen.DASHBOARD
+                                },
+                                onPrintReceipt = {
+                                    selectedTab = MainTab.BILLING
+                                    currentSubScreen = BillingSubScreen.DETAIL
+                                },
+                                onRefresh = { billingViewModel.refreshTransaction() },
+                                onQueryChanged = billingViewModel::onQueryChanged,
+                                onSubmitQuery = { billingViewModel.checkBill() }
+                            )
                         }
                         MainTab.ACCOUNT -> {
                             AccountScreen(
@@ -362,10 +419,13 @@ fun MainScreen(
         if (showNavBar) {
             FloatingCapsuleNavBar(
                 selectedTab = selectedTab,
+                pendingCount = if (billingState.hasPendingPayment) 1 else 0,
                 onTabSelected = { tab ->
                     selectedTab = tab
                     if (tab == MainTab.BILLING) {
                         currentSubScreen = BillingSubScreen.DASHBOARD
+                    } else if (tab == MainTab.TRANSACTION) {
+                        billingViewModel.refreshTransaction()
                     } else if (tab == MainTab.ACCOUNT) {
                         if (authState.isLoggedIn && authState.profile == null) {
                             authViewModel.loadProfileAndHistory()
@@ -423,7 +483,8 @@ fun MainScreen(
 fun FloatingCapsuleNavBar(
     selectedTab: MainTab,
     onTabSelected: (MainTab) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    pendingCount: Int = 0
 ) {
     Surface(
         modifier = modifier
@@ -451,7 +512,17 @@ fun FloatingCapsuleNavBar(
                 label = "Cek Tagihan"
             )
 
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(4.dp))
+
+            FloatingNavItem(
+                selected = selectedTab == MainTab.TRANSACTION,
+                onClick = { onTabSelected(MainTab.TRANSACTION) },
+                icon = Icons.Default.History,
+                label = "Transaksi",
+                badgeCount = pendingCount
+            )
+
+            Spacer(modifier = Modifier.width(4.dp))
 
             FloatingNavItem(
                 selected = selectedTab == MainTab.ACCOUNT,
@@ -468,7 +539,8 @@ private fun FloatingNavItem(
     selected: Boolean,
     onClick: () -> Unit,
     icon: ImageVector,
-    label: String
+    label: String,
+    badgeCount: Int = 0
 ) {
     val bgColor by animateColorAsState(
         targetValue = if (selected) PrimaryBlueLight else Color.Transparent,
@@ -487,7 +559,7 @@ private fun FloatingNavItem(
             .background(bgColor)
             .clickable(onClick = onClick)
             .animateContentSize(animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 10.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(
@@ -498,16 +570,33 @@ private fun FloatingNavItem(
                 imageVector = icon,
                 contentDescription = label,
                 tint = contentColor,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(20.dp)
             )
 
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = label,
                 color = contentColor,
                 style = MaterialTheme.typography.labelMedium,
                 maxLines = 1
             )
+            if (badgeCount > 0) {
+                Spacer(modifier = Modifier.width(6.dp))
+                Box(
+                    modifier = Modifier
+                        .size(18.dp)
+                        .clip(CircleShape)
+                        .background(AccentOrange),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = badgeCount.toString(),
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1
+                    )
+                }
+            }
         }
     }
 }

@@ -137,16 +137,12 @@ class BillingRepository(private val api: StarliteApi) {
             )
             if (response.isSuccessful && response.body() != null) {
                 val body = response.body()!!
-                val rootObj = body as? JsonObject
-                val status = rootObj?.get("payment_status")?.let { if (it is JsonPrimitive) it.content else null }
-                    ?: rootObj?.get("data")?.let {
-                        if (it is JsonObject) it["payment_status"]?.let { p -> if (p is JsonPrimitive) p.content else null }
-                        else if (it is JsonPrimitive) it.content else null
-                    }
-                    ?: rootObj?.get("result")?.let {
-                        if (it is JsonObject) it["payment_status"]?.let { p -> if (p is JsonPrimitive) p.content else null }
-                        else if (it is JsonPrimitive) it.content else null
-                    }
+                fun statusOf(el: kotlinx.serialization.json.JsonElement?): String? = when (el) {
+                    is JsonObject -> (el["payment_status"] as? JsonPrimitive)?.content
+                    is JsonPrimitive -> if (el.isString) el.content else null
+                    else -> null
+                }
+                val status = body.paymentStatus ?: statusOf(body.data) ?: statusOf(body.result)
                 val isSettle = status?.equals("settle", ignoreCase = true) == true ||
                         status?.equals("success", ignoreCase = true) == true ||
                         status?.equals("paid", ignoreCase = true) == true
@@ -154,7 +150,7 @@ class BillingRepository(private val api: StarliteApi) {
                     PaymentCheckStatusResult(
                         isSettled = isSettle,
                         paymentStatus = status,
-                        message = rootObj?.get("message")?.let { if (it is JsonPrimitive) it.content else null }
+                        message = body.message
                     )
                 )
             } else {

@@ -71,7 +71,7 @@ fun QuickBillScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(18.dp)
+                    .padding(16.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -108,6 +108,53 @@ fun QuickBillScreen(
                     }
                 }
 
+            }
+        }
+
+        // Kartu pembayaran belum selesai (tersimpan, bisa dilanjutkan)
+        if (state.hasPendingPayment) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = AccentOrangeLight),
+                border = BorderStroke(1.dp, AccentOrange.copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "MENUNGGU PEMBAYARAN",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = OnAccentOrangeLight
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Pembayaran belum selesai",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = TextPrimary
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    val pendingAmount = state.currentPayment?.grandTotal ?: state.pendingLocal?.amount ?: 0.0
+                    val pendingMethod = state.currentPayment?.paymentMethod?.ifBlank { null }
+                        ?: state.pendingLocal?.paymentMethod?.ifBlank { null } ?: "-"
+                    Text(
+                        text = "${FormatUtil.formatRupiah(pendingAmount)} · $pendingMethod",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Button(
+                        onClick = onViewCurrentPayment,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = AccentOrange),
+                        modifier = Modifier.fillMaxWidth().height(50.dp)
+                    ) {
+                        Text(
+                            text = "Lanjut Bayar",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
         }
 
@@ -376,7 +423,7 @@ fun QuickBillScreen(
                 onConfirmCheckboxChanged = onConfirmCheckboxChanged,
                 onSelectPackage = onSelectPackage,
                 onProceedToPayment = onProceedToPayment,
-                hasActivePayment = state.currentPayment != null && !state.currentPayment.trxCode.isNullOrBlank(),
+                hasActivePayment = state.hasPendingPayment,
                 onViewCurrentPayment = onViewCurrentPayment
             )
         }
@@ -606,7 +653,7 @@ fun ConfirmationDataCard(
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Lihat Kode Bayar / QRIS Berjalan")
+                    Text("Lanjut Bayar (kode yang sama)")
                 }
             }
         }

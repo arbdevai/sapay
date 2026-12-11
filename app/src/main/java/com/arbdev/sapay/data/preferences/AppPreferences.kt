@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.doublePreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -29,6 +30,14 @@ class AppPreferences(private val context: Context) {
         val KEY_STORE_ADMIN_FEE = doublePreferencesKey("store_admin_fee")
         val KEY_STORE_LOGO_URI = stringPreferencesKey("store_logo_uri")
 
+        // Transaksi pending (agar bisa dilanjutkan setelah aplikasi ditutup)
+        val KEY_PENDING_TRX = stringPreferencesKey("pending_trx_code")
+        val KEY_PENDING_METHOD = stringPreferencesKey("pending_method")
+        val KEY_PENDING_AMOUNT = doublePreferencesKey("pending_amount")
+        val KEY_PENDING_CUSTOMER_QUERY = stringPreferencesKey("pending_customer_query")
+        val KEY_PENDING_CUSTOMER_ID = stringPreferencesKey("pending_customer_id")
+        val KEY_PENDING_TIME = longPreferencesKey("pending_time")
+
         // Preferensi Printer Bluetooth
         val KEY_PRINTER_MAC = stringPreferencesKey("printer_mac")
         val KEY_PRINTER_NAME = stringPreferencesKey("printer_name")
@@ -48,6 +57,40 @@ class AppPreferences(private val context: Context) {
 
     val userPhone: Flow<String> = context.dataStore.data.map { preferences ->
         preferences[KEY_USER_PHONE] ?: ""
+    }
+
+    val pendingPayment: Flow<PendingPaymentLocal?> = context.dataStore.data.map { preferences ->
+        val trx = preferences[KEY_PENDING_TRX]
+        if (trx.isNullOrBlank()) null else PendingPaymentLocal(
+            trxCode = trx,
+            paymentMethod = preferences[KEY_PENDING_METHOD] ?: "",
+            amount = preferences[KEY_PENDING_AMOUNT] ?: 0.0,
+            customerQuery = preferences[KEY_PENDING_CUSTOMER_QUERY] ?: "",
+            customerId = preferences[KEY_PENDING_CUSTOMER_ID] ?: "",
+            savedAtMillis = preferences[KEY_PENDING_TIME] ?: 0L
+        )
+    }
+
+    suspend fun savePendingPayment(pending: PendingPaymentLocal) {
+        context.dataStore.edit { preferences ->
+            preferences[KEY_PENDING_TRX] = pending.trxCode
+            preferences[KEY_PENDING_METHOD] = pending.paymentMethod
+            preferences[KEY_PENDING_AMOUNT] = pending.amount
+            preferences[KEY_PENDING_CUSTOMER_QUERY] = pending.customerQuery
+            preferences[KEY_PENDING_CUSTOMER_ID] = pending.customerId
+            preferences[KEY_PENDING_TIME] = pending.savedAtMillis
+        }
+    }
+
+    suspend fun clearPendingPayment() {
+        context.dataStore.edit { preferences ->
+            preferences.remove(KEY_PENDING_TRX)
+            preferences.remove(KEY_PENDING_METHOD)
+            preferences.remove(KEY_PENDING_AMOUNT)
+            preferences.remove(KEY_PENDING_CUSTOMER_QUERY)
+            preferences.remove(KEY_PENDING_CUSTOMER_ID)
+            preferences.remove(KEY_PENDING_TIME)
+        }
     }
 
     val storeConfig: Flow<StoreConfig> = context.dataStore.data.map { preferences ->
@@ -112,3 +155,12 @@ class AppPreferences(private val context: Context) {
         }
     }
 }
+
+data class PendingPaymentLocal(
+    val trxCode: String,
+    val paymentMethod: String,
+    val amount: Double,
+    val customerQuery: String,
+    val customerId: String,
+    val savedAtMillis: Long
+)
