@@ -17,7 +17,6 @@ import androidx.core.content.FileProvider
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
-import java.text.NumberFormat
 import java.util.Locale
 
 object QrisDownloadUtil {
@@ -94,7 +93,7 @@ object QrisDownloadUtil {
         paint.typeface = Typeface.DEFAULT
         canvas.drawText("TOTAL TAGIHAN", width / 2f, 785f, paint)
 
-        val formattedAmount = NumberFormat.getCurrencyInstance(Locale("id", "ID")).format(amount)
+        val formattedAmount = FormatUtil.formatRupiah(amount)
         paint.color = Color.parseColor("#084C94")
         paint.textSize = 44f
         paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)

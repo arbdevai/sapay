@@ -75,7 +75,7 @@ fun BannerCarousel(
             contentPadding = PaddingValues(horizontal = 0.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(174.dp)
+                .height(128.dp)
         ) { page ->
             val banner = banners[page]
             val isCurrentPage = pagerState.currentPage == page
@@ -153,50 +153,6 @@ fun AnimatedBannerItemCard(
 ) {
     val imageUrl = banner.bestImageUrl
 
-    // Animasi Gerakan Gambar (Ken Burns Zoom & Pan halus)
-    val infiniteTransition = rememberInfiniteTransition(label = "banner_motion_${banner.id}")
-
-    val motionScale by infiniteTransition.animateFloat(
-        initialValue = 1.0f,
-        targetValue = 1.10f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 5500, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "motion_scale"
-    )
-
-    val motionPanX by infiniteTransition.animateFloat(
-        initialValue = -7f,
-        targetValue = 7f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 7000, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "motion_pan_x"
-    )
-
-    val motionPanY by infiniteTransition.animateFloat(
-        initialValue = -4f,
-        targetValue = 4f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 6200, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "motion_pan_y"
-    )
-
-    // Animasi pulsating badge
-    val badgePulse by infiniteTransition.animateFloat(
-        initialValue = 0.94f,
-        targetValue = 1.06f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "badge_pulse"
-    )
-
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = CardSurface),
@@ -213,15 +169,6 @@ fun AnimatedBannerItemCard(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxSize()
-                        .graphicsLayer {
-                            // Terapkan animasi gerak saat slide aktif
-                            if (isActive) {
-                                scaleX = motionScale
-                                scaleY = motionScale
-                                translationX = motionPanX
-                                translationY = motionPanY
-                            }
-                        }
                         .clip(RoundedCornerShape(20.dp)),
                     loading = {
                         Box(
@@ -259,11 +206,7 @@ fun AnimatedBannerItemCard(
                 color = PrimaryBlueDark.copy(alpha = 0.88f),
                 modifier = Modifier
                     .padding(12.dp)
-                    .align(Alignment.TopStart)
-                    .graphicsLayer {
-                        scaleX = badgePulse
-                        scaleY = badgePulse
-                    }
+.align(Alignment.TopStart)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -278,10 +221,9 @@ fun AnimatedBannerItemCard(
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = "STARLITE PROMO",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
                         color = Color.White,
-                        letterSpacing = 0.5.sp
                     )
                 }
             }
@@ -312,17 +254,17 @@ fun AnimatedBannerItemCard(
                         if (!banner.name.isNullOrBlank()) {
                             Text(
                                 text = banner.name,
-                                fontSize = 13.5.sp,
+                                style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        if (!banner.description.isNullOrBlank()) {
+                        if (!banner.description.isNullOrBlank() && !banner.description.equals(banner.name, ignoreCase = true)) {
                             Text(
                                 text = banner.description,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = Color.White.copy(alpha = 0.88f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -391,13 +333,13 @@ private fun FallbackBannerCard(banner: BannerItem) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = banner.name ?: "Starlite Internet",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
                     color = Color.White
                 )
-                Text(
+                if (!banner.description.equals(banner.name, ignoreCase = true)) Text(
                     text = banner.description ?: "Koneksi Cepat & Stabil Tanpa Kuota",
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     color = Color.White.copy(alpha = 0.9f)
                 )
             }

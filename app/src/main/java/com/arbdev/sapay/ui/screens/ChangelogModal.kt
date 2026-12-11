@@ -117,7 +117,6 @@ fun ChangelogModal(
                     Text(
                         text = changelogText,
                         style = MaterialTheme.typography.bodyMedium,
-                        lineHeight = 20.sp,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
@@ -133,13 +132,13 @@ fun ChangelogModal(
                         ) {
                             Text(
                                 text = "Mengunduh berkas APK...",
-                                fontSize = 13.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Medium,
                                 color = PrimaryBlue
                             )
                             Text(
                                 text = "${(downloadProgress * 100).toInt()}%",
-                                fontSize = 13.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Bold,
                                 color = PrimaryBlue
                             )
@@ -164,7 +163,7 @@ fun ChangelogModal(
                         Text(
                             text = downloadError ?: "",
                             color = MaterialTheme.colorScheme.error,
-                            fontSize = 12.5.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -193,7 +192,7 @@ fun ChangelogModal(
                         Text(
                             text = "Mengunduh...",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
+                            style = MaterialTheme.typography.labelLarge
                         )
                     } else if (isDownloaded) {
                         Icon(
@@ -206,13 +205,13 @@ fun ChangelogModal(
                         Text(
                             text = "Pasang Pembaruan",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
+                            style = MaterialTheme.typography.labelLarge
                         )
                     } else if (!downloadError.isNullOrBlank()) {
                         Text(
                             text = "Coba Unduh Ulang",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
+                            style = MaterialTheme.typography.labelLarge
                         )
                     } else {
                         Icon(
@@ -225,7 +224,7 @@ fun ChangelogModal(
                         Text(
                             text = "Unduh & Pasang Sekarang",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
+                            style = MaterialTheme.typography.labelLarge
                         )
                     }
                 }

@@ -1,5 +1,7 @@
 package com.arbdev.sapay.ui.screens
 
+import com.arbdev.sapay.ui.util.FormatUtil
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,8 +32,8 @@ import com.arbdev.sapay.data.model.CustomerInfo
 import com.arbdev.sapay.data.model.RegionalPackage
 import com.arbdev.sapay.ui.components.BannerCarousel
 import com.arbdev.sapay.ui.theme.*
+import com.arbdev.sapay.ui.util.FormatUtil
 import com.arbdev.sapay.ui.viewmodel.BillingUiState
-import java.text.NumberFormat
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -71,7 +73,7 @@ fun QuickBillScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(24.dp)
+                    .padding(18.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -82,7 +84,7 @@ fun QuickBillScreen(
                         Text(
                             text = "SaPay",
                             style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
                         Text(
@@ -108,14 +110,6 @@ fun QuickBillScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Text(
-                    text = "Cek & bayar tagihan internet tanpa login web, tepat waktu dan sat-set.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.85f),
-                    lineHeight = 18.sp
-                )
             }
         }
 
@@ -154,13 +148,13 @@ fun QuickBillScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Pembaruan Versi ${latestReleaseTag ?: "Baru"} Tersedia",
-                            fontSize = 13.5.sp,
+                            style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF92400E)
                         )
                         Text(
                             text = "Sentuh untuk mengunduh & memasang fitur terbaru.",
-                            fontSize = 11.5.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFFB45309)
                         )
                     }
@@ -171,17 +165,12 @@ fun QuickBillScreen(
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         modifier = Modifier.height(34.dp)
                     ) {
-                        Text("Update", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text("Update", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = Color.White)
                     }
                 }
             }
         }
 
-        // Web Starlite Image Slider / Promo Carousel
-        if (state.banners.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(14.dp))
-            BannerCarousel(banners = state.banners)
-        }
 
         Spacer(modifier = Modifier.height(14.dp))
 
@@ -219,9 +208,8 @@ fun QuickBillScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Masuk ke Akun Starlite",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = PrimaryBlueDark
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextPrimary
                     )
                     Text(
                         text = "Kelola paket, lihat profil, & riwayat invoice lengkap",
@@ -265,7 +253,7 @@ fun QuickBillScreen(
                 OutlinedTextField(
                     value = state.queryInput,
                     onValueChange = onQueryChanged,
-                    placeholder = { Text("Nomor Pelanggan / Nomor Telepon") },
+                    placeholder = { Text("08xxxxxxxxxx", maxLines = 1) },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Default.Search,
@@ -335,11 +323,17 @@ fun QuickBillScreen(
                         Text(
                             text = "Cek Tagihan",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
+                            style = MaterialTheme.typography.labelLarge
                         )
                     }
                 }
             }
+        }
+
+        // Web Starlite Image Slider / Promo Carousel
+        if (state.banners.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(14.dp))
+            BannerCarousel(banners = state.banners)
         }
 
         // Error message if any (and not reactivation)
@@ -412,15 +406,13 @@ fun QuickBillScreen(
                     Text(
                         text = "Informasi Pembayaran",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = PrimaryBlueDark
+                        color = TextPrimary
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "Pelanggan dapat melakukan pengecekan dan pembayaran tagihan sebelum atau pada tanggal jatuh tempo. Jika layanan dalam masa dismantle, Anda dapat mereaktivasi akun secara otomatis.",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextPrimary.copy(alpha = 0.85f),
-                        lineHeight = 18.sp
                     )
                 }
             }
@@ -458,7 +450,6 @@ fun QuickBillScreen(
                         text = "Layanan internet kamu saat ini sudah memasuki masa dismantle (Nonaktif Sementara). Untuk mengaktifkan kembali layanan dan melanjutkan pembayaran tagihan, silakan klik tombol “Reaktivasi” di bawah ini.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextPrimary,
-                        lineHeight = 20.sp
                     )
 
                     Spacer(modifier = Modifier.height(24.dp))
@@ -523,8 +514,7 @@ fun ConfirmationDataCard(
             Text(
                 text = "Konfirmasi Data Pelanggan",
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = PrimaryBlueDark
+                color = TextPrimary
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
@@ -536,7 +526,7 @@ fun ConfirmationDataCard(
             Spacer(modifier = Modifier.height(16.dp))
 
             DetailItem(label = "ID Pelanggan", value = customer.customerId ?: "-")
-            DetailItem(label = "Nama Lengkap", value = customer.name ?: "-")
+            DetailItem(label = "Nama Lengkap", value = FormatUtil.prettyName(customer.name).ifBlank { "-" })
             DetailItem(label = "Nomor Telepon", value = customer.phoneNumber ?: "-")
 
             val activePkg = selectedPackage ?: customer.regionalPackage ?: customer.activeRegionalPackage
@@ -548,7 +538,7 @@ fun ConfirmationDataCard(
                 }
 
                 if (activePkg.price != null && activePkg.price > 0) {
-                    val formatted = NumberFormat.getCurrencyInstance(Locale("id", "ID")).format(activePkg.price)
+                    val formatted = FormatUtil.formatRupiah(activePkg.price)
                     DetailItem(label = "Total Tagihan", value = formatted, isHighlight = true)
                 }
             }
@@ -600,7 +590,7 @@ fun ConfirmationDataCard(
                     Text(
                         text = "Lanjutkan ke Pembayaran",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
+                        style = MaterialTheme.typography.titleLarge
                     )
                 }
             }
@@ -626,24 +616,39 @@ fun ConfirmationDataCard(
 }
 
 @Composable
-fun DetailItem(label: String, value: String, isHighlight: Boolean = false) {
+fun DetailItem(label: String, value: String, isHighlight: Boolean = false, stacked: Boolean = false) {
+    if (stacked) {
+        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            Text(text = label, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = TextPrimary
+            )
+        }
+        return
+    }
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Top
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = TextSecondary
+            style = MaterialTheme.typography.bodySmall,
+            color = TextSecondary,
+            modifier = Modifier.weight(1f)
         )
+        Spacer(modifier = Modifier.width(16.dp))
         Text(
             text = value,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = if (isHighlight) FontWeight.Bold else FontWeight.SemiBold,
-            color = if (isHighlight) PrimaryBlue else TextPrimary
+            color = if (isHighlight) PrimaryBlue else TextPrimary,
+            modifier = Modifier.weight(1.4f),
+            textAlign = androidx.compose.ui.text.style.TextAlign.End
         )
     }
 }
-

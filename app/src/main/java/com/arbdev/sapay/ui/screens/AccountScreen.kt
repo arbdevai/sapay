@@ -1,5 +1,7 @@
 package com.arbdev.sapay.ui.screens
 
+import com.arbdev.sapay.ui.util.FormatUtil
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,7 +34,6 @@ import com.arbdev.sapay.ui.components.NotificationType
 import com.arbdev.sapay.ui.components.ReceiptPreviewModal
 import com.arbdev.sapay.ui.theme.*
 import com.arbdev.sapay.ui.viewmodel.AuthUiState
-import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -105,7 +106,7 @@ fun AccountScreen(
                         )
                         Text(
                             text = if (state.isLoggedIn) {
-                                state.profile?.name ?: "Detail layanan & invoice"
+                                FormatUtil.prettyName(state.profile?.name).ifBlank { "Detail layanan & invoice" }
                             } else {
                                 "Masuk untuk cek paket & riwayat tagihan"
                             },
@@ -124,22 +125,6 @@ fun AccountScreen(
                                 contentDescription = "Muat Ulang",
                                 tint = PrimaryBlue
                             )
-                        }
-                        Spacer(modifier = Modifier.width(4.dp))
-                        OutlinedButton(
-                            onClick = onRequestLogout,
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = ErrorRed),
-                            border = BorderStroke(1.dp, ErrorRed.copy(alpha = 0.5f)),
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Logout,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Keluar", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
                     }
                 }
@@ -174,8 +159,7 @@ fun AccountScreen(
                                 Text(
                                     text = "Login Starlite",
                                     style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = PrimaryBlueDark
+                                    color = TextPrimary
                                 )
                                 Text(
                                     text = "Gunakan nomor HP & password akun Anda",
@@ -281,7 +265,7 @@ fun AccountScreen(
                                     strokeWidth = 2.5.dp
                                 )
                             } else {
-                                Text("Masuk ke Akun", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                Text("Masuk ke Akun", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
                             }
                         }
 
@@ -307,7 +291,6 @@ fun AccountScreen(
                                     text = "Belum punya akun Starlite? Silakan mendaftar sebagai pelanggan di starliteindonesia.com",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = PrimaryBlueDark,
-                                    lineHeight = 18.sp
                                 )
                             }
                         }
@@ -509,7 +492,7 @@ fun AccountScreen(
                             )
                             Text(
                                 text = if (hasNotificationPermission) "Aktif di Status Bar" else "Belum Diaktifkan",
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = if (hasNotificationPermission) SuccessGreen else Color(0xFFD97706),
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -519,9 +502,8 @@ fun AccountScreen(
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         text = "Pengingat jatuh tempo otomatis di status bar HP saat ada tagihan WiFi Starlite yang belum dibayar.",
-                        fontSize = 11.5.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary,
-                        lineHeight = 16.sp
                     )
 
                     if (!hasNotificationPermission) {
@@ -534,7 +516,7 @@ fun AccountScreen(
                         ) {
                             Icon(Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Aktifkan Izin Notifikasi", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text("Aktifkan Izin Notifikasi", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -762,10 +744,9 @@ fun UserProfileDetailsCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = profile.name ?: "Pelanggan Starlite",
+                        text = FormatUtil.prettyName(profile.name).ifBlank { "Pelanggan Starlite" },
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = PrimaryBlueDark
+                        color = TextPrimary
                     )
                     Text(
                         text = "ID: ${profile.customerId ?: "-"}",
@@ -806,7 +787,7 @@ fun UserProfileDetailsCard(
                 DetailItem(label = "Email", value = profile.email)
             }
             if (!profile.address.isNullOrBlank()) {
-                DetailItem(label = "Alamat", value = profile.address)
+                DetailItem(label = "Alamat", value = profile.address, stacked = true)
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -817,8 +798,7 @@ fun UserProfileDetailsCard(
             Text(
                 text = "Paket Internet Aktif",
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = PrimaryBlueDark
+                color = TextPrimary
             )
             Spacer(modifier = Modifier.height(12.dp))
 
@@ -843,12 +823,11 @@ fun UserProfileDetailsCard(
                 }
 
                 if (activePkg?.price != null && activePkg.price > 0) {
-                    val formatted = NumberFormat.getCurrencyInstance(Locale("id", "ID")).format(activePkg.price)
+                    val formatted = FormatUtil.formatRupiah(activePkg.price)
                     Text(
                         text = formatted,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = PrimaryBlue
+                        style = MaterialTheme.typography.titleLarge,
+                        color = TextPrimary
                     )
                 }
             }
@@ -858,6 +837,7 @@ fun UserProfileDetailsCard(
             // Expiry Date & Remaining Days (Persis seperti di web Starlite)
             val expireDateStr = profile.activePackageExpireDate
             var daysRemaining = "-"
+            var daysLeft: Long? = null
             val formattedDueDate = formatIndonesianDate(expireDateStr, withTime = false)
 
             if (!expireDateStr.isNullOrBlank()) {
@@ -867,6 +847,7 @@ fun UserProfileDetailsCard(
                     if (expireDate != null) {
                         val diff = expireDate.time - System.currentTimeMillis()
                         val days = TimeUnit.DAYS.convert(diff, TimeUnit.MILLISECONDS) + 1
+                        daysLeft = days
                         daysRemaining = if (days >= 0) "$days Hari" else "Lewat Jatuh Tempo"
                     }
                 } catch (_: Exception) {}
@@ -876,17 +857,17 @@ fun UserProfileDetailsCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(PrimaryBlueLight)
+                    .background(if ((daysLeft ?: 99L) <= 7L) AccentOrangeLight else PrimaryBlueLight)
                     .padding(12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column {
                     Text(text = "Jatuh Tempo", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                    Text(text = formattedDueDate, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = PrimaryBlueDark)
+                    Text(text = formattedDueDate, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = if ((daysLeft ?: 99L) <= 7L) OnAccentOrangeLight else PrimaryBlueDark)
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(text = "Sisa Hari", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                    Text(text = daysRemaining, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = if (daysRemaining.contains("Lewat")) ErrorRed else PrimaryBlueDark)
+                    Text(text = daysRemaining, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = if (daysRemaining.contains("Lewat")) ErrorRed else if ((daysLeft ?: 99L) <= 7L) OnAccentOrangeLight else PrimaryBlueDark)
                 }
             }
 
@@ -912,11 +893,9 @@ fun UserProfileDetailsCard(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            OutlinedButton(
+            TextButton(
                 onClick = onLogout,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = ErrorRed),
-                border = BorderStroke(1.dp, ErrorRed.copy(alpha = 0.5f)),
-                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.textButtonColors(contentColor = ErrorRed),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
@@ -1008,13 +987,13 @@ fun WebHistoryItemCard(
             Spacer(modifier = Modifier.height(8.dp))
 
             val amount = item.amount ?: item.regionalPackage?.price ?: 0.0
-            val formatted = NumberFormat.getCurrencyInstance(Locale("id", "ID")).format(amount)
+            val formatted = FormatUtil.formatRupiah(amount)
             Text(
                 text = "$formatted / bulan",
                 style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.Bold,
                 color = TextPrimary,
-                fontSize = 18.sp
+                
             )
 
             Spacer(modifier = Modifier.height(6.dp))

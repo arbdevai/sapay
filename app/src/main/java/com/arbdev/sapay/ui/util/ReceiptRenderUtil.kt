@@ -15,13 +15,12 @@ import androidx.core.content.FileProvider
 import com.arbdev.sapay.data.model.ReceiptData
 import java.io.File
 import java.io.FileOutputStream
-import java.text.NumberFormat
 import java.util.Locale
 
 object ReceiptRenderUtil {
 
     private fun formatCurrency(amount: Double): String {
-        return NumberFormat.getCurrencyInstance(Locale("id", "ID")).format(amount)
+        return FormatUtil.formatRupiah(amount)
     }
 
     /**

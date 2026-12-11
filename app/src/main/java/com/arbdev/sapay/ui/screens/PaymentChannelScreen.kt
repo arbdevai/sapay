@@ -80,7 +80,7 @@ fun PaymentChannelScreen(
                                     "Pilih Metode Pembayaran"
                                 },
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp
+                                style = MaterialTheme.typography.titleLarge
                             )
                         }
                     }

@@ -1,7 +1,6 @@
 package com.arbdev.sapay.ui.theme
 
 import android.app.Activity
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -18,7 +17,7 @@ private val LightColorScheme = lightColorScheme(
     secondary = AccentOrange,
     onSecondary = CardSurface,
     secondaryContainer = AccentOrangeLight,
-    onSecondaryContainer = PrimaryBlueDark,
+    onSecondaryContainer = OnAccentOrangeLight,
     background = BackgroundLight,
     onBackground = TextPrimary,
     surface = CardSurface,
@@ -26,15 +25,16 @@ private val LightColorScheme = lightColorScheme(
     surfaceVariant = BackgroundLight,
     onSurfaceVariant = TextSecondary,
     outline = BorderColor,
+    outlineVariant = BorderColor,
     error = ErrorRed,
     onError = CardSurface
 )
 
 @Composable
 fun SaPayTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
+    // Tema terang dikunci: tidak mengikuti tema gelap sistem.
     val colorScheme = LightColorScheme
     val view = LocalView.current
     if (!view.isInEditMode) {

@@ -1,5 +1,7 @@
 package com.arbdev.sapay.ui.components
 
+import com.arbdev.sapay.ui.util.FormatUtil
+
 import android.bluetooth.BluetoothDevice
 import android.graphics.BitmapFactory
 import androidx.compose.animation.AnimatedVisibility
@@ -41,7 +43,6 @@ import com.arbdev.sapay.ui.util.ReceiptRenderUtil
 import com.arbdev.sapay.ui.util.ThermalPrinterUtil
 import kotlinx.coroutines.launch
 import java.io.File
-import java.text.NumberFormat
 import java.util.Locale
 
 @Composable
@@ -78,7 +79,7 @@ fun ReceiptPreviewModal(
     }
 
     fun formatRupiah(amount: Double): String {
-        return NumberFormat.getCurrencyInstance(Locale("id", "ID")).format(amount)
+        return FormatUtil.formatRupiah(amount)
     }
 
     Dialog(

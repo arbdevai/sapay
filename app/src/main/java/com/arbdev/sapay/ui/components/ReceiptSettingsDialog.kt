@@ -121,7 +121,7 @@ fun ReceiptSettingsDialog(
                 // Bagian Logo Toko
                 Text(
                     text = "Logo Toko / Struk:",
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold,
                     color = TextSecondary
                 )
@@ -177,13 +177,13 @@ fun ReceiptSettingsDialog(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = if (logoUriString != null) "Logo Terpasang" else "Belum Ada Logo",
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold,
                             color = TextPrimary
                         )
                         Text(
                             text = "Muncul di struk cetak & gambar WA",
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             color = TextSecondary
                         )
                     }

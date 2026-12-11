@@ -15,7 +15,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.OutputStream
-import java.text.NumberFormat
 import java.util.Locale
 import java.util.UUID
 
@@ -28,7 +27,7 @@ object ThermalPrinterUtil {
     private const val LINE_WIDTH_58MM = 32
 
     private fun formatCurrency(amount: Double): String {
-        return NumberFormat.getCurrencyInstance(Locale("id", "ID")).format(amount)
+        return FormatUtil.formatRupiah(amount)
     }
 
     /**

@@ -143,7 +143,7 @@ fun PrinterSelectionDialog(
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = "Aktifkan Bluetooth pada perangkat Anda untuk menghubungkan printer thermal.",
-                                fontSize = 12.5.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary,
                                 modifier = Modifier.padding(horizontal = 8.dp)
                             )
@@ -155,7 +155,7 @@ fun PrinterSelectionDialog(
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
                                 shape = RoundedCornerShape(10.dp)
                             ) {
-                                Text("Buka Pengaturan Bluetooth", fontSize = 13.sp)
+                                Text("Buka Pengaturan Bluetooth", style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
@@ -184,7 +184,7 @@ fun PrinterSelectionDialog(
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = "Silakan pasangkan (pair) printer Bluetooth Anda terlebih dahulu melalui Pengaturan Bluetooth Android.",
-                                fontSize = 12.5.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary
                             )
                             Spacer(modifier = Modifier.height(12.dp))
@@ -194,14 +194,14 @@ fun PrinterSelectionDialog(
                                 },
                                 shape = RoundedCornerShape(10.dp)
                             ) {
-                                Text("Pasangkan Printer Baru", fontSize = 13.sp)
+                                Text("Pasangkan Printer Baru", style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
                 } else {
                     Text(
                         text = "Daftar Perangkat Bluetooth Terpasang:",
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
                         color = TextSecondary
                     )
@@ -247,11 +247,11 @@ fun PrinterSelectionDialog(
                                             text = deviceName,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                             color = if (isSelected) PrimaryBlue else TextPrimary,
-                                            fontSize = 14.sp
+                                            style = MaterialTheme.typography.labelLarge
                                         )
                                         Text(
                                             text = device.address,
-                                            fontSize = 11.sp,
+                                            style = MaterialTheme.typography.labelSmall,
                                             color = TextSecondary
                                         )
                                     }

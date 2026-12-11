@@ -1,5 +1,7 @@
 package com.arbdev.sapay.ui.components
 
+import androidx.compose.material3.MaterialTheme
+
 import androidx.compose.animation.*
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -135,9 +137,8 @@ fun InAppNotificationBanner(
                     Text(
                         text = notification.message,
                         color = contentColor,
-                        fontSize = 13.5.sp,
+                        style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Medium,
-                        lineHeight = 18.sp,
                         modifier = Modifier.weight(1f)
                     )
 

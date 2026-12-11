@@ -13,7 +13,6 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.arbdev.sapay.MainActivity
 import com.arbdev.sapay.R
-import java.text.NumberFormat
 import java.util.Locale
 
 object StatusBarNotificationUtil {
@@ -73,7 +72,7 @@ object StatusBarNotificationUtil {
         createNotificationChannels(context)
 
         val formattedAmount = try {
-            NumberFormat.getCurrencyInstance(Locale("id", "ID")).format(amount)
+            FormatUtil.formatRupiah(amount)
         } catch (_: Exception) {
             "Rp ${amount.toLong()}"
         }
@@ -123,7 +122,7 @@ object StatusBarNotificationUtil {
         createNotificationChannels(context)
 
         val formattedAmount = try {
-            NumberFormat.getCurrencyInstance(Locale("id", "ID")).format(amount)
+            FormatUtil.formatRupiah(amount)
         } catch (_: Exception) {
             "Rp ${amount.toLong()}"
         }

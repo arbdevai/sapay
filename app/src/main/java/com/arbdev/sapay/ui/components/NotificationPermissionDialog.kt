@@ -61,7 +61,7 @@ fun NotificationPermissionDialog(
                 Text(
                     text = "Aktifkan Izin Notifikasi",
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.Bold,
                     color = TextPrimary,
                     textAlign = TextAlign.Center
                 )
@@ -73,7 +73,6 @@ fun NotificationPermissionDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary,
                     textAlign = TextAlign.Center,
-                    lineHeight = 20.sp
                 )
 
                 Spacer(modifier = Modifier.height(18.dp))
@@ -107,7 +106,7 @@ fun NotificationPermissionDialog(
                 ) {
                     Text(
                         text = "Aktifkan Notifikasi",
-                        fontSize = 15.sp,
+                        style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
@@ -122,7 +121,7 @@ fun NotificationPermissionDialog(
                 ) {
                     Text(
                         text = "Nanti Saja",
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = TextSecondary
                     )
@@ -147,7 +146,7 @@ private fun PermissionBenefitRow(text: String) {
         Spacer(modifier = Modifier.width(10.dp))
         Text(
             text = text,
-            fontSize = 12.5.sp,
+            style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Medium,
             color = TextPrimary
         )

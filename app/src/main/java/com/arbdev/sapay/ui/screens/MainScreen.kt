@@ -210,11 +210,11 @@ fun MainScreen(
                     targetState = selectedTab,
                     transitionSpec = {
                         if (targetState == MainTab.ACCOUNT) {
-                            (slideInHorizontally(animationSpec = tween(280)) { it / 5 } + fadeIn(animationSpec = tween(240)))
-                                .togetherWith(slideOutHorizontally(animationSpec = tween(240)) { -it / 5 } + fadeOut(animationSpec = tween(200)))
+                            (slideInHorizontally(animationSpec = tween(280)) { width -> width / 5 } + fadeIn(animationSpec = tween(240)))
+                                .togetherWith(slideOutHorizontally(animationSpec = tween(240)) { width -> -width / 5 } + fadeOut(animationSpec = tween(200)))
                         } else {
-                            (slideInHorizontally(animationSpec = tween(280)) { -it / 5 } + fadeIn(animationSpec = tween(240)))
-                                .togetherWith(slideOutHorizontally(animationSpec = tween(240)) { it / 5 } + fadeOut(animationSpec = tween(200)))
+                            (slideInHorizontally(animationSpec = tween(280)) { width -> -width / 5 } + fadeIn(animationSpec = tween(240)))
+                                .togetherWith(slideOutHorizontally(animationSpec = tween(240)) { width -> width / 5 } + fadeOut(animationSpec = tween(200)))
                         }
                     },
                     label = "mainTabTransition"
@@ -235,11 +235,11 @@ fun MainScreen(
                                         BillingSubScreen.DETAIL -> 2
                                     }
                                     if (targetOrder > initialOrder) {
-                                        (slideInHorizontally(animationSpec = tween(300)) { it / 3 } + fadeIn(animationSpec = tween(240)))
-                                            .togetherWith(slideOutHorizontally(animationSpec = tween(260)) { -it / 3 } + fadeOut(animationSpec = tween(200)))
+                                        (slideInHorizontally(animationSpec = tween(300)) { width -> width / 3 } + fadeIn(animationSpec = tween(240)))
+                                            .togetherWith(slideOutHorizontally(animationSpec = tween(260)) { width -> -width / 3 } + fadeOut(animationSpec = tween(200)))
                                     } else {
-                                        (slideInHorizontally(animationSpec = tween(300)) { -it / 3 } + fadeIn(animationSpec = tween(240)))
-                                            .togetherWith(slideOutHorizontally(animationSpec = tween(260)) { it / 3 } + fadeOut(animationSpec = tween(200)))
+                                        (slideInHorizontally(animationSpec = tween(300)) { width -> -width / 3 } + fadeIn(animationSpec = tween(240)))
+                                            .togetherWith(slideOutHorizontally(animationSpec = tween(260)) { width -> width / 3 } + fadeOut(animationSpec = tween(200)))
                                     }
                                 },
                                 label = "subScreenTransition"
@@ -457,7 +457,7 @@ fun FloatingCapsuleNavBar(
                 selected = selectedTab == MainTab.ACCOUNT,
                 onClick = { onTabSelected(MainTab.ACCOUNT) },
                 icon = Icons.Default.AccountCircle,
-                label = "Akun Starlite"
+                label = "Akun"
             )
         }
     }
@@ -487,7 +487,7 @@ private fun FloatingNavItem(
             .background(bgColor)
             .clickable(onClick = onClick)
             .animateContentSize(animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow))
-            .padding(horizontal = if (selected) 18.dp else 14.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(
@@ -501,22 +501,13 @@ private fun FloatingNavItem(
                 modifier = Modifier.size(22.dp)
             )
 
-            AnimatedVisibility(
-                visible = selected,
-                enter = fadeIn(animationSpec = tween(180)) + expandHorizontally(animationSpec = tween(220)),
-                exit = fadeOut(animationSpec = tween(150)) + shrinkHorizontally(animationSpec = tween(200))
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = label,
-                        color = contentColor,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        maxLines = 1
-                    )
-                }
-            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = label,
+                color = contentColor,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1
+            )
         }
     }
 }

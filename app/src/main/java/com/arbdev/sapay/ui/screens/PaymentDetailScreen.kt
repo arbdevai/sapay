@@ -1,5 +1,7 @@
 package com.arbdev.sapay.ui.screens
 
+import com.arbdev.sapay.ui.util.FormatUtil
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -34,7 +36,6 @@ import com.arbdev.sapay.ui.theme.*
 import com.arbdev.sapay.ui.util.QrisDownloadUtil
 import com.arbdev.sapay.ui.util.QrCodeGenerator
 import com.arbdev.sapay.ui.viewmodel.BillingUiState
-import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -109,11 +110,11 @@ fun PaymentDetailScreen(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     val amount = payment.grandTotal ?: 0.0
-                    val formattedAmount = NumberFormat.getCurrencyInstance(Locale("id", "ID")).format(amount)
+                    val formattedAmount = FormatUtil.formatRupiah(amount)
                     Text(
                         text = formattedAmount,
                         style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         color = AccentOrange
                     )
 
@@ -467,7 +468,7 @@ fun QrisPaymentCard(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "Unduh QRIS",
-                            fontSize = 12.5.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold,
                             color = PrimaryBlue
                         )
@@ -482,7 +483,7 @@ fun QrisPaymentCard(
                                 amount = amount,
                                 trxCode = trxCode
                             )
-                            val caption = "Kode QRIS Pembayaran WiFi Starlite\nAtas Nama: $customerName ($customerId)\nTotal Tagihan: ${NumberFormat.getCurrencyInstance(Locale("id", "ID")).format(amount)}"
+                            val caption = "Kode QRIS Pembayaran WiFi Starlite\nAtas Nama: $customerName ($customerId)\nTotal Tagihan: ${FormatUtil.formatRupiah(amount)}"
                             val shareResult = QrisDownloadUtil.shareQrisImage(context, poster, caption)
                             if (!shareResult.isSuccess) {
                                 onShowNotification(
@@ -505,7 +506,7 @@ fun QrisPaymentCard(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "Kirim ke WA",
-                            fontSize = 12.5.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold,
                             color = TextPrimary
                         )
@@ -577,7 +578,7 @@ fun VaPaymentCard(bankName: String, vaNumber: String, context: Context) {
                     Text(
                         text = if (vaNumber.isNotBlank()) vaNumber else "-",
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         color = PrimaryBlueDark,
                         letterSpacing = 1.sp
                     )
@@ -604,7 +605,6 @@ fun VaPaymentCard(bankName: String, vaNumber: String, context: Context) {
                 text = "Transfer tepat sesuai nominal tagihan melalui ATM, Mobile Banking, atau Internet Banking ke nomor Virtual Account di atas.",
                 style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary,
-                lineHeight = 18.sp
             )
         }
     }
@@ -652,7 +652,7 @@ fun OutletPaymentCard(storeName: String, paymentCode: String, context: Context) 
                     Text(
                         text = if (paymentCode.isNotBlank()) paymentCode else "-",
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         color = PrimaryBlueDark
                     )
 
