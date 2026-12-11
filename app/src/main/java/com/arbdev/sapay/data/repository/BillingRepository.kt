@@ -142,7 +142,8 @@ class BillingRepository(private val api: StarliteApi) {
                     is JsonPrimitive -> if (el.isString) el.content else null
                     else -> null
                 }
-                val status = body.paymentStatus ?: statusOf(body.data) ?: statusOf(body.result)
+                val rootObj = body as? JsonObject
+                val status = statusOf(body) ?: statusOf(rootObj?.get("data")) ?: statusOf(rootObj?.get("result"))
                 val isSettle = status?.equals("settle", ignoreCase = true) == true ||
                         status?.equals("success", ignoreCase = true) == true ||
                         status?.equals("paid", ignoreCase = true) == true
@@ -150,7 +151,7 @@ class BillingRepository(private val api: StarliteApi) {
                     PaymentCheckStatusResult(
                         isSettled = isSettle,
                         paymentStatus = status,
-                        message = body.message
+                        message = (rootObj?.get("message") as? JsonPrimitive)?.content
                     )
                 )
             } else {
