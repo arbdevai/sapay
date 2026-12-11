@@ -1,7 +1,5 @@
 package com.arbdev.sapay.ui.screens
 
-import com.arbdev.sapay.ui.util.FormatUtil
-
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -61,11 +59,11 @@ fun QuickBillScreen(
             .fillMaxSize()
             .background(BackgroundLight)
             .verticalScroll(scrollState)
-            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .padding(horizontal = 16.dp, vertical = 16.dp)
     ) {
         // Hero Header Card
         Card(
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = PrimaryBlue),
             elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
             modifier = Modifier.fillMaxWidth()
@@ -105,7 +103,7 @@ fun QuickBillScreen(
                             imageVector = Icons.Default.Wifi,
                             contentDescription = null,
                             tint = Color.White,
-                            modifier = Modifier.size(28.dp)
+                            modifier = Modifier.size(24.dp)
                         )
                     }
                 }
@@ -115,7 +113,7 @@ fun QuickBillScreen(
 
         // In-App Update Notice Banner (if new version detected)
         if (updateAvailable) {
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             Card(
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = Color(0xFFFEF3C7)),
@@ -127,7 +125,7 @@ fun QuickBillScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
+                        .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
@@ -172,7 +170,7 @@ fun QuickBillScreen(
         }
 
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         // Quick Account Navigation Banner
         Card(
@@ -187,7 +185,7 @@ fun QuickBillScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(14.dp),
+                    .padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
@@ -226,16 +224,16 @@ fun QuickBillScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         // Search Input Card
         Card(
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = CardSurface),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(modifier = Modifier.padding(20.dp)) {
+            Column(modifier = Modifier.padding(16.dp)) {
                 Text(
                     text = "Nomor Pelanggan / HP",
                     style = MaterialTheme.typography.titleMedium,
@@ -248,7 +246,7 @@ fun QuickBillScreen(
                     color = TextSecondary
                 )
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 OutlinedTextField(
                     value = state.queryInput,
@@ -332,7 +330,7 @@ fun QuickBillScreen(
 
         // Web Starlite Image Slider / Promo Carousel
         if (state.banners.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             BannerCarousel(banners = state.banners)
         }
 
@@ -383,7 +381,7 @@ fun QuickBillScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         // Info Tips Card
         Card(
@@ -423,14 +421,14 @@ fun QuickBillScreen(
     if (state.needsReactivation) {
         Dialog(onDismissRequest = onDismissReactivation) {
             Surface(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = CardSurface,
                 tonalElevation = 6.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(8.dp)
             ) {
-                Column(modifier = Modifier.padding(24.dp)) {
+                Column(modifier = Modifier.padding(16.dp)) {
                     Text(
                         text = "Layanan Kamu Dalam Masa",
                         style = MaterialTheme.typography.titleLarge,
@@ -444,7 +442,7 @@ fun QuickBillScreen(
                         color = ErrorRed
                     )
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     Text(
                         text = "Layanan internet kamu saat ini sudah memasuki masa dismantle (Nonaktif Sementara). Untuk mengaktifkan kembali layanan dan melanjutkan pembayaran tagihan, silakan klik tombol “Reaktivasi” di bawah ini.",
@@ -452,7 +450,7 @@ fun QuickBillScreen(
                         color = TextPrimary,
                     )
 
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -503,14 +501,14 @@ fun ConfirmationDataCard(
     onViewCurrentPayment: () -> Unit
 ) {
     Card(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = CardSurface),
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, BorderColor, RoundedCornerShape(20.dp))
+            .border(1.dp, BorderColor, RoundedCornerShape(16.dp))
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = "Konfirmasi Data Pelanggan",
                 style = MaterialTheme.typography.titleLarge,
@@ -567,7 +565,7 @@ fun ConfirmationDataCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             Button(
                 onClick = onProceedToPayment,

@@ -77,7 +77,7 @@ fun PaymentDetailScreen(
                 .background(BackgroundLight)
                 .padding(paddingValues)
                 .verticalScroll(scrollState)
-                .padding(20.dp)
+                .padding(16.dp)
         ) {
             if (payment == null) {
                 Box(
@@ -93,14 +93,14 @@ fun PaymentDetailScreen(
 
             // Total Amount Card
             Card(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = PrimaryBlueDark),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(20.dp),
+                        .padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
@@ -134,16 +134,16 @@ fun PaymentDetailScreen(
             // Success Card if paid
             if (state.isPaymentSuccess || payment.paymentStatus == "settle") {
                 Card(
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = SuccessGreenLight),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, SuccessGreen.copy(alpha = 0.3f), RoundedCornerShape(20.dp))
+                        .border(1.dp, SuccessGreen.copy(alpha = 0.3f), RoundedCornerShape(16.dp))
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(24.dp),
+                            .padding(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Icon(
@@ -167,7 +167,7 @@ fun PaymentDetailScreen(
                             color = TextPrimary
                         )
 
-                        Spacer(modifier = Modifier.height(18.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
                         Button(
                             onClick = { showReceiptModal = true },
                             colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen),
@@ -263,7 +263,7 @@ fun PaymentDetailScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     Button(
                         onClick = {
@@ -377,17 +377,17 @@ fun QrisPaymentCard(
     val context = LocalContext.current
 
     Card(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = CardSurface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, BorderColor, RoundedCornerShape(20.dp))
+            .border(1.dp, BorderColor, RoundedCornerShape(16.dp))
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
+                .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
@@ -428,7 +428,7 @@ fun QrisPaymentCard(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 // Tombol Unduh & Bagikan QRIS
                 Row(
@@ -457,7 +457,7 @@ fun QrisPaymentCard(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .height(42.dp)
+                            .height(48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Download,
@@ -495,7 +495,7 @@ fun QrisPaymentCard(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .height(42.dp)
+                            .height(48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Chat,
@@ -524,7 +524,7 @@ fun QrisPaymentCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             Text(
                 text = "Dukungan: BCA, Mandiri Livin, BRImo, BNI, GoPay, OVO, Dana, ShopeePay, LinkAja",
@@ -539,14 +539,14 @@ fun QrisPaymentCard(
 @Composable
 fun VaPaymentCard(bankName: String, vaNumber: String, context: Context) {
     Card(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = CardSurface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, BorderColor, RoundedCornerShape(20.dp))
+            .border(1.dp, BorderColor, RoundedCornerShape(16.dp))
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = "Nomor Virtual Account",
                 style = MaterialTheme.typography.bodyMedium,
@@ -560,7 +560,7 @@ fun VaPaymentCard(bankName: String, vaNumber: String, context: Context) {
                 color = PrimaryBlueDark
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             Box(
                 modifier = Modifier
@@ -599,7 +599,7 @@ fun VaPaymentCard(bankName: String, vaNumber: String, context: Context) {
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             Text(
                 text = "Transfer tepat sesuai nominal tagihan melalui ATM, Mobile Banking, atau Internet Banking ke nomor Virtual Account di atas.",
@@ -613,14 +613,14 @@ fun VaPaymentCard(bankName: String, vaNumber: String, context: Context) {
 @Composable
 fun OutletPaymentCard(storeName: String, paymentCode: String, context: Context) {
     Card(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = CardSurface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, BorderColor, RoundedCornerShape(20.dp))
+            .border(1.dp, BorderColor, RoundedCornerShape(16.dp))
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = "Kode Pembayaran Gerai",
                 style = MaterialTheme.typography.bodyMedium,
@@ -634,7 +634,7 @@ fun OutletPaymentCard(storeName: String, paymentCode: String, context: Context) 
                 color = PrimaryBlueDark
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             Box(
                 modifier = Modifier
@@ -672,7 +672,7 @@ fun OutletPaymentCard(storeName: String, paymentCode: String, context: Context) 
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             Text(
                 text = "Tunjukkan kode ini kepada kasir minimarket dan bayar sesuai total tagihan.",

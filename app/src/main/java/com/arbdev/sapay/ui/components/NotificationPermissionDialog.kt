@@ -27,7 +27,7 @@ fun NotificationPermissionDialog(
 ) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(16.dp),
             color = CardSurface,
             tonalElevation = 6.dp,
             modifier = Modifier
@@ -37,7 +37,7 @@ fun NotificationPermissionDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(24.dp),
+                    .padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 // Header Icon
@@ -75,14 +75,14 @@ fun NotificationPermissionDialog(
                     textAlign = TextAlign.Center,
                 )
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 // Benefit Points
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(Color(0xFFF8FAFC), RoundedCornerShape(14.dp))
-                        .padding(14.dp),
+                        .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     PermissionBenefitRow("Pengingat tagihan jatuh tempo tepat waktu")

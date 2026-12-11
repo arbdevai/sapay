@@ -38,7 +38,7 @@ fun ChangelogModal(
         if (!isDownloading) onDismiss()
     }) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp,
             modifier = Modifier
@@ -47,7 +47,7 @@ fun ChangelogModal(
         ) {
             Column(
                 modifier = Modifier
-                    .padding(24.dp)
+                    .padding(16.dp)
                     .verticalScroll(rememberScrollState())
             ) {
                 Row(
@@ -68,7 +68,7 @@ fun ChangelogModal(
                             imageVector = if (isDownloaded) Icons.Default.CheckCircle else Icons.Default.SystemUpdate,
                             contentDescription = null,
                             tint = if (isDownloaded) Color(0xFF10B981) else PrimaryBlue,
-                            modifier = Modifier.size(28.dp)
+                            modifier = Modifier.size(24.dp)
                         )
                     }
 
@@ -123,7 +123,7 @@ fun ChangelogModal(
 
                 // Status Progres Unduhan
                 if (isDownloading) {
-                    Spacer(modifier = Modifier.height(18.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),

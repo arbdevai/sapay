@@ -105,7 +105,7 @@ fun PaymentChannelScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(24.dp),
+                        .padding(16.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Card(
@@ -115,7 +115,7 @@ fun PaymentChannelScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(24.dp),
+                            modifier = Modifier.padding(16.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Icon(
@@ -253,7 +253,7 @@ fun PaymentGroupSection(
                             shape = RoundedCornerShape(12.dp)
                         )
                         .clickable { onSelectChannel(channel) }
-                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                        .padding(horizontal = 12.dp, vertical = 12.dp)
                 ) {
                     RadioButton(
                         selected = isSelected,

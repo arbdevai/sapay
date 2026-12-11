@@ -70,7 +70,7 @@ fun AccountScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(BackgroundLight)
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = 16.dp),
         contentPadding = PaddingValues(vertical = 16.dp)
     ) {
         item {
@@ -134,12 +134,12 @@ fun AccountScreen(
         if (!state.isLoggedIn) {
             item {
                 Card(
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = CardSurface),
                     elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(22.dp)) {
+                    Column(modifier = Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
                                 modifier = Modifier
@@ -187,7 +187,7 @@ fun AccountScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
 
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
 
                         OutlinedTextField(
                             value = state.passwordInput,
@@ -312,7 +312,7 @@ fun AccountScreen(
             } else if (state.isLoadingProfile) {
                 item {
                     Card(
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = CardSurface),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -331,13 +331,13 @@ fun AccountScreen(
                 // Profile null and not loading (e.g. error loading profile)
                 item {
                     Card(
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = CardSurface),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(22.dp),
+                            modifier = Modifier.padding(16.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Icon(
@@ -360,7 +360,7 @@ fun AccountScreen(
                                 color = TextSecondary,
                                 modifier = Modifier.padding(horizontal = 8.dp)
                             )
-                            Spacer(modifier = Modifier.height(18.dp))
+                            Spacer(modifier = Modifier.height(16.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -430,7 +430,7 @@ fun AccountScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(24.dp),
+                                .padding(16.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -454,7 +454,7 @@ fun AccountScreen(
         }
 
         item {
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             // Notification Permission & Status Card
             Card(
@@ -524,7 +524,7 @@ fun AccountScreen(
         }
 
         item {
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             // App Version & In-App Updater Section
             Card(
@@ -547,7 +547,7 @@ fun AccountScreen(
                         color = TextSecondary
                     )
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     OutlinedButton(
                         onClick = onCheckUpdateClick,
@@ -636,7 +636,7 @@ fun AccountScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     OutlinedTextField(
                         value = resetPhoneInput,
                         onValueChange = { resetPhoneInput = it.filter { ch -> ch.isDigit() } },
@@ -728,14 +728,14 @@ fun UserProfileDetailsCard(
     val activePkg = profile.activeRegionalPackage
 
     Card(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = CardSurface),
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, BorderColor, RoundedCornerShape(20.dp))
+            .border(1.dp, BorderColor, RoundedCornerShape(16.dp))
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             // Customer Header
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -871,7 +871,7 @@ fun UserProfileDetailsCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             // Action Button "Perpanjang / Bayar Paket"
             Button(
@@ -1022,14 +1022,14 @@ fun WebHistoryItemCard(
             }
 
             if (!isPaid) {
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 Button(
                     onClick = onPayClick,
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = AccentOrange),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(42.dp)
+                        .height(48.dp)
                 ) {
                     Text("Bayar Sekarang", fontWeight = FontWeight.Bold)
                 }
@@ -1040,7 +1040,7 @@ fun WebHistoryItemCard(
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(42.dp)
+                        .height(48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.ReceiptLong,

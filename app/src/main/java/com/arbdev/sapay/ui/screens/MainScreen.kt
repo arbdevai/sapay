@@ -427,7 +427,7 @@ fun FloatingCapsuleNavBar(
 ) {
     Surface(
         modifier = modifier
-            .padding(horizontal = 24.dp, vertical = 18.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
             .shadow(
                 elevation = 14.dp,
                 shape = CircleShape,
@@ -487,7 +487,7 @@ private fun FloatingNavItem(
             .background(bgColor)
             .clickable(onClick = onClick)
             .animateContentSize(animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow))
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(

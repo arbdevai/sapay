@@ -154,11 +154,11 @@ fun AnimatedBannerItemCard(
     val imageUrl = banner.bestImageUrl
 
     Card(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = CardSurface),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         modifier = modifier
-            .border(1.dp, Color(0xFFE2E8F0), RoundedCornerShape(20.dp))
+            .border(1.dp, Color(0xFFE2E8F0), RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -169,7 +169,7 @@ fun AnimatedBannerItemCard(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxSize()
-                        .clip(RoundedCornerShape(20.dp)),
+                        .clip(RoundedCornerShape(16.dp)),
                     loading = {
                         Box(
                             modifier = Modifier
@@ -242,7 +242,7 @@ fun AnimatedBannerItemCard(
                             )
                         )
                     )
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
                 contentAlignment = Alignment.BottomStart
             ) {
                 Row(
@@ -276,7 +276,7 @@ fun AnimatedBannerItemCard(
                         Surface(
                             shape = CircleShape,
                             color = Color.White.copy(alpha = 0.25f),
-                            modifier = Modifier.size(28.dp)
+                            modifier = Modifier.size(24.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
@@ -326,7 +326,7 @@ private fun FallbackBannerCard(banner: BannerItem) {
                     imageVector = Icons.Default.Wifi,
                     contentDescription = null,
                     tint = Color.White,
-                    modifier = Modifier.size(26.dp)
+                    modifier = Modifier.size(24.dp)
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
