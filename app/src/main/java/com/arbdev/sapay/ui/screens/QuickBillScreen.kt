@@ -29,6 +29,7 @@ import androidx.compose.ui.window.Dialog
 import com.arbdev.sapay.data.model.CustomerInfo
 import com.arbdev.sapay.data.model.RegionalPackage
 import com.arbdev.sapay.ui.components.BannerCarousel
+import com.arbdev.sapay.ui.components.PaymentSteps
 import com.arbdev.sapay.ui.theme.*
 import com.arbdev.sapay.ui.util.FormatUtil
 import com.arbdev.sapay.ui.viewmodel.BillingUiState
@@ -556,6 +557,8 @@ fun ConfirmationDataCard(
             .border(1.dp, BorderColor, RoundedCornerShape(16.dp))
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
+            PaymentSteps(currentStep = 1)
+            Spacer(modifier = Modifier.height(16.dp))
             Text(
                 text = "Konfirmasi Data Pelanggan",
                 style = MaterialTheme.typography.titleLarge,

@@ -21,7 +21,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.arbdev.sapay.data.model.PaymentChannelGroup
 import com.arbdev.sapay.data.model.PaymentChannelItem
+import com.arbdev.sapay.ui.components.PaymentSteps
 import com.arbdev.sapay.ui.theme.*
+import com.arbdev.sapay.ui.util.FormatUtil
 import com.arbdev.sapay.ui.viewmodel.BillingUiState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -56,7 +58,7 @@ fun PaymentChannelScreen(
                 shadowElevation = 8.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Button(
                         onClick = onConfirmPayment,
                         enabled = state.selectedChannel != null && !state.isLoading,
@@ -64,7 +66,7 @@ fun PaymentChannelScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = AccentOrange),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp)
+                            .height(50.dp)
                     ) {
                         if (state.isLoading) {
                             CircularProgressIndicator(
@@ -73,14 +75,18 @@ fun PaymentChannelScreen(
                                 strokeWidth = 2.5.dp
                             )
                         } else {
+                            val base = state.selectedPackage?.price
+                                ?: state.customerInfo?.regionalPackage?.price
+                                ?: state.customerInfo?.activeRegionalPackage?.price ?: 0.0
+                            val total = base + (state.selectedChannel?.let { channelFeeAmount(it, base) } ?: 0.0)
                             Text(
                                 text = if (state.selectedChannel != null) {
-                                    "Bayar dengan ${state.selectedChannel.name}"
+                                    "Lanjut Bayar · ${FormatUtil.formatRupiah(total)}"
                                 } else {
                                     "Pilih Metode Pembayaran"
                                 },
                                 fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.titleLarge
+                                style = MaterialTheme.typography.labelLarge
                             )
                         }
                     }
@@ -95,11 +101,18 @@ fun PaymentChannelScreen(
                 .padding(paddingValues)
         ) {
             if (state.isLoading && state.paymentChannels.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    CircularProgressIndicator(color = PrimaryBlue)
+                    repeat(4) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(64.dp)
+                                .background(BorderColor.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                        )
+                    }
                 }
             } else if (state.paymentChannels.isEmpty() && !state.errorMessage.isNullOrBlank()) {
                 Box(
@@ -109,7 +122,7 @@ fun PaymentChannelScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Card(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = CardSurface),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -166,18 +179,20 @@ fun PaymentChannelScreen(
                     contentPadding = PaddingValues(vertical = 16.dp)
                 ) {
                     item {
+                        PaymentSteps(currentStep = 2)
+                        Spacer(modifier = Modifier.height(16.dp))
                         Text(
-                            text = "Pilih Saluran Pembayaran",
+                            text = "Pilih Metode Pembayaran",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         )
                         Text(
-                            text = "Pilih salah satu metode pembayaran yang kamu inginkan.",
+                            text = "Biaya admin dan total akhir terlihat di setiap metode.",
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary
                         )
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
                     }
 
                     items(state.paymentChannels) { group ->
@@ -185,9 +200,12 @@ fun PaymentChannelScreen(
                             PaymentGroupSection(
                                 group = group,
                                 selectedChannelId = state.selectedChannel?.id,
-                                onSelectChannel = onSelectChannel
+                                onSelectChannel = onSelectChannel,
+                                baseAmount = state.selectedPackage?.price
+                                    ?: state.customerInfo?.regionalPackage?.price
+                                    ?: state.customerInfo?.activeRegionalPackage?.price ?: 0.0
                             )
-                            Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(12.dp))
                         }
                     }
                 }
@@ -196,19 +214,28 @@ fun PaymentChannelScreen(
     }
 }
 
+fun channelFeeAmount(channel: PaymentChannelItem, baseAmount: Double): Double {
+    val flat = channel.feeFlat?.replace(",", "")?.toDoubleOrNull() ?: 0.0
+    if (flat > 0.0) return flat
+    val percent = channel.feePercent?.replace(",", ".")?.toDoubleOrNull() ?: 0.0
+    if (percent > 0.0 && baseAmount > 0.0) return baseAmount * percent / 100.0
+    return 0.0
+}
+
 @Composable
 fun PaymentGroupSection(
     group: PaymentChannelGroup,
     selectedChannelId: String?,
-    onSelectChannel: (PaymentChannelItem) -> Unit
+    onSelectChannel: (PaymentChannelItem) -> Unit,
+    baseAmount: Double = 0.0
 ) {
     Card(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = CardSurface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
@@ -231,11 +258,11 @@ fun PaymentGroupSection(
                     text = group.name ?: "Metode Lain",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = PrimaryBlueDark
+                    color = TextPrimary
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             group.paymentChannels.forEach { channel ->
                 val isSelected = channel.id == selectedChannelId
@@ -253,7 +280,8 @@ fun PaymentGroupSection(
                             shape = RoundedCornerShape(12.dp)
                         )
                         .clickable { onSelectChannel(channel) }
-                        .padding(horizontal = 12.dp, vertical = 12.dp)
+                        .heightIn(min = 60.dp)
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
                     RadioButton(
                         selected = isSelected,
@@ -271,20 +299,27 @@ fun PaymentGroupSection(
                             color = TextPrimary
                         )
 
-                        val feeText = when {
-                            channel.feeFlat != null && channel.feeFlat != "0" -> {
-                                "Biaya Admin: Rp ${channel.feeFlat}"
-                            }
-                            channel.feePercent != null && channel.feePercent != "0.000" -> {
-                                "Biaya: ${channel.feePercent}%"
-                            }
-                            else -> "Bebas Biaya Admin"
+                        val fee = channelFeeAmount(channel, baseAmount)
+                        val feeText = if (fee > 0.0) {
+                            "Biaya admin ${FormatUtil.formatRupiah(fee)}"
+                        } else {
+                            "Tanpa biaya admin"
                         }
 
                         Text(
                             text = feeText,
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (feeText.contains("Bebas")) SuccessGreen else TextSecondary
+                            color = if (fee > 0.0) TextSecondary else SuccessGreen
+                        )
+                    }
+
+                    if (baseAmount > 0.0) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = FormatUtil.formatRupiah(baseAmount + channelFeeAmount(channel, baseAmount)),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = TextPrimary,
+                            maxLines = 1
                         )
                     }
                 }

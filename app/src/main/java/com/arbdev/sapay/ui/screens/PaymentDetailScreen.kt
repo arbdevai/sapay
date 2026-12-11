@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import com.arbdev.sapay.data.model.ReceiptData
 import com.arbdev.sapay.data.model.StoreConfig
 import com.arbdev.sapay.ui.components.NotificationType
+import com.arbdev.sapay.ui.components.PaymentSteps
 import com.arbdev.sapay.ui.components.ReceiptPreviewModal
 import com.arbdev.sapay.ui.theme.*
 import com.arbdev.sapay.ui.util.QrisDownloadUtil
@@ -47,7 +48,9 @@ fun PaymentDetailScreen(
     onBackClick: () -> Unit,
     onCheckStatus: (String) -> Unit,
     onSaveStoreConfig: (StoreConfig) -> Unit = {},
-    onShowNotification: (String, NotificationType) -> Unit = { _, _ -> }
+    onShowNotification: (String, NotificationType) -> Unit = { _, _ -> },
+    onCreateNewPayment: () -> Unit = {},
+    onRefresh: () -> Unit = {}
 ) {
     BackHandler(onBack = onBackClick)
     val context = LocalContext.current
@@ -80,22 +83,54 @@ fun PaymentDetailScreen(
                 .padding(16.dp)
         ) {
             if (payment == null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(32.dp),
-                    contentAlignment = Alignment.Center
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = CardSurface),
+                    modifier = Modifier.fillMaxWidth().border(1.dp, BorderColor, RoundedCornerShape(16.dp))
                 ) {
-                    Text("Memuat data pembayaran...")
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "Data pembayaran belum termuat",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = TextPrimary
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Transaksi Anda tetap tersimpan di tab Transaksi. Coba muat ulang.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Button(
+                            onClick = onRefresh,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
+                            modifier = Modifier.fillMaxWidth().height(50.dp)
+                        ) {
+                            Text("Muat Ulang", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
                 return@Scaffold
             }
 
+            PaymentSteps(currentStep = 3)
+            Spacer(modifier = Modifier.height(12.dp))
+
             // Total Amount Card
+            val settledNow = state.isPaymentSuccess ||
+                com.arbdev.sapay.ui.viewmodel.isSettledStatus(payment.paymentStatus)
+            val expiredNow = !settledNow &&
+                com.arbdev.sapay.ui.viewmodel.isExpiredStatus(payment.paymentStatus)
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = PrimaryBlueDark),
-                modifier = Modifier.fillMaxWidth()
+                colors = CardDefaults.cardColors(containerColor = CardSurface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                modifier = Modifier.fillMaxWidth().border(1.dp, BorderColor, RoundedCornerShape(16.dp))
             ) {
                 Column(
                     modifier = Modifier
@@ -103,36 +138,96 @@ fun PaymentDetailScreen(
                         .padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = when {
+                            settledNow -> SuccessGreenLight
+                            expiredNow -> ErrorRedLight
+                            else -> AccentOrangeLight
+                        }
+                    ) {
+                        Text(
+                            text = when {
+                                settledNow -> "LUNAS"
+                                expiredNow -> "KEDALUWARSA"
+                                else -> "MENUNGGU PEMBAYARAN"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = when {
+                                settledNow -> SuccessGreen
+                                expiredNow -> ErrorRed
+                                else -> OnAccentOrangeLight
+                            },
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
                     Text(
                         text = "Total Pembayaran",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.85f)
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    val amount = payment.grandTotal ?: 0.0
-                    val formattedAmount = FormatUtil.formatRupiah(amount)
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = formattedAmount,
-                        style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = AccentOrange
+                        text = FormatUtil.formatRupiah(payment.grandTotal ?: 0.0),
+                        style = MaterialTheme.typography.displayMedium,
+                        color = TextPrimary
                     )
-
+                    if (!payment.paymentMethod.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = payment.paymentMethod,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                    }
                     if (!payment.trxCode.isNullOrBlank()) {
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "Kode Transaksi: ${payment.trxCode}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.7f)
+                            color = TextSecondary
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(12.dp))
+
+            if (expiredNow) {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = ErrorRedLight),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = "Kode pembayaran sudah kedaluwarsa",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = TextPrimary
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Buat pembayaran baru untuk mendapatkan kode yang berlaku.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Button(
+                            onClick = onCreateNewPayment,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
+                            modifier = Modifier.fillMaxWidth().height(50.dp)
+                        ) {
+                            Text("Buat Pembayaran Baru", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                return@Column
+            }
 
             // Success Card if paid
-            if (state.isPaymentSuccess || payment.paymentStatus == "settle") {
+            if (settledNow) {
                 Card(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = SuccessGreenLight),
@@ -150,7 +245,7 @@ fun PaymentDetailScreen(
                             imageVector = Icons.Default.CheckCircle,
                             contentDescription = null,
                             tint = SuccessGreen,
-                            modifier = Modifier.size(56.dp)
+                            modifier = Modifier.size(48.dp)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
@@ -174,7 +269,7 @@ fun PaymentDetailScreen(
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
+                                .height(50.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.ReceiptLong,
@@ -230,16 +325,16 @@ fun PaymentDetailScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             // Check Status Button
             Card(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = CardSurface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(18.dp)) {
+                Column(modifier = Modifier.padding(16.dp)) {
                     Text(
                         text = "Status Pembayaran",
                         style = MaterialTheme.typography.titleMedium,
@@ -259,7 +354,7 @@ fun PaymentDetailScreen(
                             text = state.statusMessage,
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = PrimaryBlue
+                            color = TextSecondary
                         )
                     }
 
@@ -277,7 +372,7 @@ fun PaymentDetailScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
+                            .height(50.dp)
                     ) {
                         if (state.isCheckingStatus) {
                             CircularProgressIndicator(
@@ -307,7 +402,7 @@ fun PaymentDetailScreen(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(46.dp)
+                            .height(50.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.ReceiptLong,
@@ -354,7 +449,7 @@ fun PaymentDetailScreen(
                 customAdminFee = customAdminFee,
                 totalAmount = totalAmount,
                 paymentMethod = payment.paymentMethod ?: "Online",
-                status = if (state.isPaymentSuccess || payment.paymentStatus == "settle") "LUNAS" else "PENDING",
+                status = if (state.isPaymentSuccess || com.arbdev.sapay.ui.viewmodel.isSettledStatus(payment.paymentStatus)) "LUNAS" else "PENDING",
                 footerMessage = state.storeConfig.storeFooter
             ),
             storeConfig = state.storeConfig,
@@ -457,7 +552,7 @@ fun QrisPaymentCard(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp)
+                            .height(50.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Download,
@@ -495,7 +590,7 @@ fun QrisPaymentCard(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp)
+                            .height(50.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Chat,
@@ -577,10 +672,8 @@ fun VaPaymentCard(bankName: String, vaNumber: String, context: Context) {
                 ) {
                     Text(
                         text = if (vaNumber.isNotBlank()) vaNumber else "-",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = PrimaryBlueDark,
-                        letterSpacing = 1.sp
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = TextPrimary
                     )
 
                     IconButton(
@@ -651,9 +744,8 @@ fun OutletPaymentCard(storeName: String, paymentCode: String, context: Context) 
                 ) {
                     Text(
                         text = if (paymentCode.isNotBlank()) paymentCode else "-",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = PrimaryBlueDark
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = TextPrimary
                     )
 
                     IconButton(

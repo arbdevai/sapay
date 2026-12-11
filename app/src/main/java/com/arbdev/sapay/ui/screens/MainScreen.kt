@@ -316,7 +316,16 @@ fun MainScreen(
                                             onSaveStoreConfig = billingViewModel::saveStoreConfig,
                                             onShowNotification = { msg, type ->
                                                 currentNotification = InAppNotificationData(message = msg, type = type)
-                                            }
+                                            },
+                                            onCreateNewPayment = {
+                                                if (billingState.customerInfo != null) {
+                                                    billingViewModel.loadPaymentChannels()
+                                                    currentSubScreen = BillingSubScreen.CHANNELS
+                                                } else {
+                                                    currentSubScreen = BillingSubScreen.DASHBOARD
+                                                }
+                                            },
+                                            onRefresh = { billingViewModel.refreshTransaction() }
                                         )
                                     }
                                 }
