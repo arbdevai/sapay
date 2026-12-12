@@ -26,6 +26,8 @@ data class AuthUiState(
     val isLoadingProfile: Boolean = false,
     val history: List<BillHistoryItem> = emptyList(),
     val isLoadingHistory: Boolean = false,
+    val historyPage: Int = 1,
+    val hasMoreHistory: Boolean = false,
     val isResettingPassword: Boolean = false,
     val showForgotPasswordDialog: Boolean = false,
     val showLogoutConfirmDialog: Boolean = false
@@ -197,7 +199,9 @@ class AuthViewModel(
                 onSuccess = { list ->
                     _uiState.value = _uiState.value.copy(
                         isLoadingHistory = false,
-                        history = list
+                        history = list,
+                        historyPage = 1,
+                        hasMoreHistory = list.size >= 20
                     )
                 },
                 onFailure = { error ->
@@ -213,6 +217,35 @@ class AuthViewModel(
                             errorMessage = errorMsg
                         )
                     }
+                }
+            )
+        }
+    }
+
+    fun loadMoreHistory() {
+        val state = _uiState.value
+        val activeToken = state.token ?: return
+        if (state.isLoadingHistory || !state.hasMoreHistory) return
+        val nextPage = state.historyPage + 1
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoadingHistory = true)
+            val result = repository.getHistory(activeToken, page = nextPage, pageSize = 20)
+            result.fold(
+                onSuccess = { list ->
+                    val merged = (_uiState.value.history + list)
+                        .distinctBy { it.id ?: it.code ?: it.hashCode().toString() }
+                    _uiState.value = _uiState.value.copy(
+                        isLoadingHistory = false,
+                        history = merged,
+                        historyPage = nextPage,
+                        hasMoreHistory = list.size >= 20
+                    )
+                },
+                onFailure = { error ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoadingHistory = false,
+                        errorMessage = error.message ?: "Gagal memuat riwayat transaksi"
+                    )
                 }
             )
         }

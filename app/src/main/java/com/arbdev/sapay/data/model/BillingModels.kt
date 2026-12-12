@@ -19,7 +19,9 @@ data class ReactiveCustomerRequest(
 data class ReactiveCustomerResponse(
     @SerialName("statusCode") val statusCode: Int? = null,
     @SerialName("message") val message: String? = null,
-    @SerialName("data") val data: JsonElement? = null
+    @SerialName("error") val error: String? = null,
+    @SerialName("data") val data: JsonElement? = null,
+    @SerialName("result") val result: JsonElement? = null
 )
 
 @Serializable
@@ -37,8 +39,23 @@ data class RegionalPackage(
     @SerialName("speed_up_to") val speedUpTo: String? = null,
     @SerialName("duration") val duration: Int? = null,
     @SerialName("description") val description: String? = null,
-    @SerialName("package_id") val packageInfo: InnerPackage? = null
-)
+    @SerialName("package_id") val packageInfo: InnerPackage? = null,
+    // JsonElement: server mengirim boolean, tapi toleran bila berubah jadi 0/1/"true".
+    @SerialName("is_hide") val isHideRaw: JsonElement? = null,
+    // Semantik discount belum terbukti (nominal/persen), jadi hanya dimodelkan,
+    // tidak dipakai mengurangi harga tampil agar tidak mengarang potongan.
+    @SerialName("discount") val discountRaw: JsonElement? = null
+) {
+    val isHidden: Boolean
+        get() {
+            val prim = isHideRaw as? kotlinx.serialization.json.JsonPrimitive ?: return false
+            return prim.content.equals("true", ignoreCase = true) || prim.content == "1"
+        }
+
+    /** Nama paket: level atas sering kosong, nama asli ada di package_id.name. */
+    val displayName: String?
+        get() = name?.takeIf { it.isNotBlank() } ?: packageInfo?.name?.takeIf { it.isNotBlank() }
+}
 
 @Serializable
 data class CustomerInfo(
@@ -61,8 +78,13 @@ data class MicrositeResponse(
     @SerialName("statusCode") val statusCode: Int? = null,
     @SerialName("message") val message: String? = null,
     @SerialName("customer") val customer: CustomerInfo? = null,
+    @SerialName("result") val resultCustomer: CustomerInfo? = null,
     @SerialName("data") val data: String? = null
-)
+) {
+    /** Amplop server tidak konsisten; pelanggan bisa di customer atau result. */
+    val customerInfo: CustomerInfo?
+        get() = customer ?: resultCustomer
+}
 
 @Serializable
 data class PackageWrapper(
@@ -74,15 +96,23 @@ data class PackageWrapper(
 data class ChangePackageListResponse(
     @SerialName("statusCode") val statusCode: Int? = null,
     @SerialName("message") val message: String? = null,
-    @SerialName("result") val result: PackageWrapper? = null
-)
+    @SerialName("result") val result: PackageWrapper? = null,
+    @SerialName("data") val data: PackageWrapper? = null
+) {
+    val wrapper: PackageWrapper?
+        get() = result ?: data
+}
 
 @Serializable
 data class PaymentChannelsResponse(
     @SerialName("statusCode") val statusCode: Int? = null,
     @SerialName("message") val message: String? = null,
-    @SerialName("data") val data: List<PaymentChannelGroup> = emptyList()
-)
+    @SerialName("data") val data: List<PaymentChannelGroup> = emptyList(),
+    @SerialName("result") val result: List<PaymentChannelGroup> = emptyList()
+) {
+    val groups: List<PaymentChannelGroup>
+        get() = data.ifEmpty { result }
+}
 
 @Serializable
 data class PaymentChannelGroup(
@@ -204,22 +234,17 @@ data class CurrentPaymentResult(
 data class CurrentPaymentResponse(
     @SerialName("statusCode") val statusCode: Int? = null,
     @SerialName("message") val message: String? = null,
-    @SerialName("result") val result: CurrentPaymentResult? = null
-)
+    @SerialName("result") val result: CurrentPaymentResult? = null,
+    @SerialName("data") val data: CurrentPaymentResult? = null
+) {
+    val payment: CurrentPaymentResult?
+        get() = result ?: data
+}
 
 @Serializable
 data class CheckStatusRequest(
     @SerialName("trx_code") val trxCode: String,
     @SerialName("customer_id") val customerId: String
-)
-
-@Serializable
-data class CheckStatusResponse(
-    @SerialName("statusCode") val statusCode: Int? = null,
-    @SerialName("message") val message: String? = null,
-    @SerialName("result") val result: JsonElement? = null,
-    @SerialName("data") val data: JsonElement? = null,
-    @SerialName("payment_status") val paymentStatus: String? = null
 )
 
 data class PaymentCheckStatusResult(

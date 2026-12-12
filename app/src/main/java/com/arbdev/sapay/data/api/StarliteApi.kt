@@ -24,7 +24,10 @@ interface StarliteApi {
     ): Response<ChangePackageListResponse>
 
     @GET("app/banner/device")
-    suspend fun getBanners(): Response<BannerResponse>
+    suspend fun getBanners(
+        @Query("page") page: Int = 1,
+        @Query("pageSize") pageSize: Int = 10
+    ): Response<BannerResponse>
 
     @GET("app/transaction/payment-channels")
     suspend fun getPaymentChannels(): Response<PaymentChannelsResponse>
@@ -43,11 +46,6 @@ interface StarliteApi {
     suspend fun checkPaymentStatus(
         @Body request: CheckStatusRequest
     ): Response<JsonElement>
-
-    @POST("app/auth/check-password")
-    suspend fun checkPassword(
-        @Body request: CheckPasswordRequest
-    ): Response<CheckPasswordResponse>
 
     @POST("app/auth/forgot-password")
     suspend fun forgotPassword(

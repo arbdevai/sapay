@@ -8,7 +8,8 @@ data class GitHubAsset(
     @SerialName("name") val name: String,
     @SerialName("browser_download_url") val downloadUrl: String,
     @SerialName("size") val size: Long? = null,
-    @SerialName("content_type") val contentType: String? = null
+    @SerialName("content_type") val contentType: String? = null,
+    @SerialName("digest") val digest: String? = null
 )
 
 @Serializable

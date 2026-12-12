@@ -13,6 +13,8 @@ data class BannerItem(
     @SerialName("image_desktop") val imageDesktop: String? = null,
     @SerialName("image_mobile") val imageMobile: String? = null,
     @SerialName("mobile_apps_image") val mobileAppsImage: String? = null,
+    @SerialName("start_date") val startDate: String? = null,
+    @SerialName("end_date") val endDate: String? = null,
     @SerialName("status") val status: String? = null
 ) {
     val bestImageUrl: String?
@@ -26,8 +28,15 @@ data class BannerResponse(
     @SerialName("message") val message: String? = null,
     @SerialName("statusCode") val statusCode: Int? = null,
     @SerialName("data") val data: List<BannerItem> = emptyList(),
-    @SerialName("total") val total: Int? = 0
-)
+    @SerialName("result") val result: List<BannerItem> = emptyList(),
+    @SerialName("total") val total: Int? = 0,
+    @SerialName("page") val page: Int? = null,
+    @SerialName("pageSize") val pageSize: Int? = null,
+    @SerialName("totalPages") val totalPages: Int? = null
+) {
+    val items: List<BannerItem>
+        get() = data.ifEmpty { result }
+}
 
 val defaultPromoBanners = listOf(
     BannerItem(

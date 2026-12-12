@@ -383,6 +383,7 @@ fun MainScreen(
                                 onDismissForgotPassword = { authViewModel.showForgotPassword(false) },
                                 onSendResetPassword = { phone -> authViewModel.forgotPassword(phone) },
                                 onRefresh = { authViewModel.loadProfileAndHistory() },
+                                onLoadMoreHistory = { authViewModel.loadMoreHistory() },
                                 onPayFromHistory = { historyItem ->
                                     val customerId = authState.profile?.customerId
                                         ?: authState.phoneInput

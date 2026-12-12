@@ -53,6 +53,7 @@ fun AccountScreen(
     onDismissForgotPassword: () -> Unit,
     onSendResetPassword: (String) -> Unit,
     onRefresh: () -> Unit,
+    onLoadMoreHistory: () -> Unit = {},
     onPayFromHistory: (BillHistoryItem) -> Unit,
     onRenewPackageClick: (UserProfile) -> Unit,
     onCheckUpdateClick: () -> Unit,
@@ -449,6 +450,25 @@ fun AccountScreen(
                         onPrintReceiptClick = { selectedReceiptItem = item }
                     )
                     Spacer(modifier = Modifier.height(12.dp))
+                }
+                if (state.hasMoreHistory) {
+                    item {
+                        OutlinedButton(
+                            onClick = onLoadMoreHistory,
+                            enabled = !state.isLoadingHistory,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp)
+                        ) {
+                            Text(
+                                text = if (state.isLoadingHistory) "Memuat..." else "Muat Riwayat Lainnya",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
                 }
             }
         }
@@ -944,7 +964,11 @@ fun WebHistoryItemCard(
             }
 
             // Settlement date if paid (formatted with Indonesian full month name e.g. 11 Oktober 2026, 14:30 WIB)
-            val settlementRaw = item.transactionList.firstOrNull { it.paymentStatus == "settle" }?.settlementDate
+            val settlementRaw = item.transactionList.firstOrNull {
+            it.paymentStatus.equals("settle", ignoreCase = true) ||
+                it.paymentStatus.equals("success", ignoreCase = true) ||
+                it.paymentStatus.equals("paid", ignoreCase = true)
+        }?.settlementDate
             val formattedSettlement = formatIndonesianDate(settlementRaw, withTime = true)
 
             Row(

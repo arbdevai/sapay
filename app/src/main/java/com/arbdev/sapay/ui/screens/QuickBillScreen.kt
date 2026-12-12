@@ -586,7 +586,7 @@ fun ConfirmationDataCard(
 
             val activePkg = selectedPackage ?: customer.regionalPackage ?: customer.activeRegionalPackage
             if (activePkg != null) {
-                DetailItem(label = "Paket Internet", value = activePkg.name ?: "-")
+                DetailItem(label = "Paket Internet", value = activePkg.displayName ?: "-")
 
                 if (!activePkg.speedUpTo.isNullOrBlank()) {
                     DetailItem(label = "Kecepatan", value = activePkg.speedUpTo)

@@ -13,6 +13,7 @@ import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 class InAppUpdater(private val context: Context) {
@@ -30,16 +31,45 @@ class InAppUpdater(private val context: Context) {
      * Memeriksa apakah berkas APK untuk versi ini sudah pernah diunduh secara utuh sebelumnya.
      * Mengembalikan File jika valid (> 5 MB), atau null jika belum ada / corrupt.
      */
-    fun getExistingDownloadedApk(versionTag: String): File? {
+    fun getExistingDownloadedApk(versionTag: String, expectedDigest: String? = null): File? {
         val cleanTag = versionTag.trim().removePrefix("v")
         val fileName = "sapay-$cleanTag.apk"
         val dir = context.getExternalFilesDir(null) ?: context.filesDir
         val targetFile = File(dir, fileName)
 
         // Verifikasi file ada dan ukuran minimal 5MB (APK rilis SaPay biasanya ~13MB)
-        return if (targetFile.exists() && targetFile.length() > 5 * 1024 * 1024) {
-            targetFile
-        } else {
+        if (!targetFile.exists() || targetFile.length() <= 5 * 1024 * 1024) {
+            return null
+        }
+        // Bila GitHub menyediakan digest sha256, file lama wajib cocok;
+        // tidak cocok berarti rusak/tertukar, hapus agar diunduh ulang.
+        val expected = normalizeDigest(expectedDigest)
+        if (expected != null && sha256Hex(targetFile) != expected) {
+            targetFile.delete()
+            return null
+        }
+        return targetFile
+    }
+
+    private fun normalizeDigest(digest: String?): String? {
+        val raw = digest?.trim()?.lowercase().orEmpty()
+        val hex = raw.removePrefix("sha256:")
+        return hex.takeIf { it.length == 64 && it.all { c -> c in '0'..'9' || c in 'a'..'f' } }
+    }
+
+    private fun sha256Hex(file: File): String? {
+        return try {
+            val digest = MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read == -1) break
+                    digest.update(buffer, 0, read)
+                }
+            }
+            digest.digest().joinToString("") { "%02x".format(it) }
+        } catch (_: Exception) {
             null
         }
     }
@@ -51,6 +81,7 @@ class InAppUpdater(private val context: Context) {
     suspend fun downloadApk(
         apkUrl: String,
         versionTag: String,
+        expectedDigest: String? = null,
         onProgress: (Float) -> Unit
     ): Result<File> = withContext(Dispatchers.IO) {
         val cleanTag = versionTag.trim().removePrefix("v")
@@ -62,9 +93,10 @@ class InAppUpdater(private val context: Context) {
         val tempFile = File(dir, tempFileName)
 
         // 1. Cek apakah sudah terunduh sebelumnya (Cegah Dobel Download)
-        if (finalFile.exists() && finalFile.length() > 5 * 1024 * 1024) {
+        val existing = getExistingDownloadedApk(versionTag, expectedDigest)
+        if (existing != null) {
             onProgress(1.0f)
-            return@withContext Result.success(finalFile)
+            return@withContext Result.success(existing)
         }
 
         // 2. Bersihkan sisa unduhan sementara yang lama jika ada
@@ -119,6 +151,13 @@ class InAppUpdater(private val context: Context) {
                 tempFile.delete()
                 return@withContext Result.failure(
                     Exception("Berkas pembaruan tidak lengkap atau rusak.")
+                )
+            }
+            val expected = normalizeDigest(expectedDigest)
+            if (expected != null && sha256Hex(tempFile) != expected) {
+                tempFile.delete()
+                return@withContext Result.failure(
+                    Exception("Verifikasi berkas pembaruan gagal (checksum tidak cocok). Instalasi dibatalkan, silakan unduh ulang.")
                 )
             }
 

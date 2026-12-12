@@ -20,8 +20,10 @@ object ApiClient {
     private val contentType = "application/json".toMediaType()
 
     private val okHttpClient: OkHttpClient by lazy {
+        // Level.NONE di semua build: body HTTP memuat password, token,
+        // payload QRIS, dan data pribadi; tidak boleh masuk logcat.
         val logging = HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.BODY
+            level = HttpLoggingInterceptor.Level.NONE
         }
 
         OkHttpClient.Builder()

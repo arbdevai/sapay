@@ -14,25 +14,12 @@ import org.json.JSONObject
 
 class AuthRepository(private val api: StarliteApi) {
 
-    suspend fun checkPasswordExists(creds: String): Result<Boolean> {
-        return try {
-            val response = api.checkPassword(CheckPasswordRequest(creds = creds))
-            if (response.isSuccessful) {
-                Result.success(true)
-            } else {
-                val errorMsg = parseApiError(response.code(), response.errorBody()?.string())
-                Result.failure(Exception(errorMsg))
-            }
-        } catch (e: Exception) {
-            Result.failure(formatNetworkException(e))
-        }
-    }
-
     suspend fun login(creds: String, pass: String): Result<String> {
         return try {
             val response = api.login(LoginRequest(creds = creds, password = pass))
-            if (response.isSuccessful && response.body()?.result != null) {
-                Result.success(response.body()!!.result!!)
+            val token = response.body()?.token
+            if (response.isSuccessful && !token.isNullOrBlank()) {
+                Result.success(token)
             } else {
                 val errorMsg = parseApiError(response.code(), response.errorBody()?.string())
                 Result.failure(Exception(errorMsg))
@@ -48,8 +35,26 @@ class AuthRepository(private val api: StarliteApi) {
             if (response.isSuccessful) {
                 Result.success(response.body()?.message ?: "Link reset password telah dikirim ke WhatsApp Anda.")
             } else {
-                val errorMsg = parseApiError(response.code(), response.errorBody()?.string())
-                Result.failure(Exception(errorMsg))
+                // Server pernah menolak dengan 403 "Platform tidak dikenali"
+                // dan tidak ada bukti penanda platform apa yang diminta,
+                // jadi jangan menebak header; beri tahu user jalur resminya.
+                val errorBody = response.errorBody()?.string()
+                val serverMessage = try {
+                    if (errorBody.isNullOrBlank()) null
+                    else JSONObject(errorBody.trim()).optString("message").takeIf { it.isNotBlank() }
+                } catch (_: Exception) {
+                    null
+                }
+                if (serverMessage != null && serverMessage.contains("platform", ignoreCase = true)) {
+                    Result.failure(
+                        Exception(
+                            "Reset password belum bisa diproses dari aplikasi. " +
+                                "Silakan reset melalui website starliteindonesia.com atau hubungi layanan pelanggan Starlite."
+                        )
+                    )
+                } else {
+                    Result.failure(Exception(parseApiError(response.code(), errorBody)))
+                }
             }
         } catch (e: Exception) {
             Result.failure(formatNetworkException(e))
@@ -174,7 +179,7 @@ class AuthRepository(private val api: StarliteApi) {
             val formattedToken = if (token.startsWith("Bearer ")) token else "Bearer $token"
             val response = api.getBillingHistory(token = formattedToken, page = page, pageSize = pageSize)
             if (response.isSuccessful && response.body() != null) {
-                Result.success(response.body()!!.data)
+                Result.success(response.body()!!.items)
             } else {
                 val errorMsg = parseApiError(response.code(), response.errorBody()?.string())
                 Result.failure(Exception(errorMsg))
@@ -185,6 +190,15 @@ class AuthRepository(private val api: StarliteApi) {
     }
 
     private fun parseApiError(responseCode: Int, errorBody: String?): String {
+        val serverMessage = try {
+            if (errorBody.isNullOrBlank()) null
+            else JSONObject(errorBody.trim()).optString("message").takeIf { it.isNotBlank() }
+        } catch (_: Exception) {
+            null
+        }
+        if (serverMessage != null && serverMessage.contains("platform", ignoreCase = true)) {
+            return "Layanan ini belum bisa diproses dari aplikasi. Silakan gunakan website Starlite atau hubungi layanan pelanggan Starlite."
+        }
         when (responseCode) {
             502, 503, 504 -> return "Server Starlite sedang dalam pemeliharaan (Maintenance). Silakan coba beberapa saat lagi."
             500 -> return "Terjadi gangguan sistem pada server Starlite. Silakan coba kembali sesaat lagi."

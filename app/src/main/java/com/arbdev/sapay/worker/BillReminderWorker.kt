@@ -97,7 +97,7 @@ class BillReminderWorker(
 
             Result.success()
         } catch (e: Exception) {
-            e.printStackTrace()
+            // Tanpa stack trace ke log: exception jaringan bisa memuat data pelanggan.
             Result.retry()
         }
     }

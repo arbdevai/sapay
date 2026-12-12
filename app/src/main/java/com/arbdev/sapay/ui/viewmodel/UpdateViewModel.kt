@@ -72,7 +72,8 @@ class UpdateViewModel(
     fun syncExistingDownload(context: Context) {
         val release = _uiState.value.latestRelease ?: return
         val updater = InAppUpdater(context)
-        val existing = updater.getExistingDownloadedApk(release.tagName)
+        val apkAsset = release.assets.firstOrNull { it.name.endsWith(".apk") }
+        val existing = updater.getExistingDownloadedApk(release.tagName, apkAsset?.digest)
         if (existing != null) {
             _uiState.value = _uiState.value.copy(
                 isDownloaded = true,
@@ -105,7 +106,7 @@ class UpdateViewModel(
         }
 
         // 2. Jika sudah pernah terunduh dan file valid, langsung instal (tanpa download ulang)
-        val existing = state.downloadedApkFile ?: updater.getExistingDownloadedApk(release.tagName)
+        val existing = state.downloadedApkFile ?: updater.getExistingDownloadedApk(release.tagName, apkAsset.digest)
         if (existing != null && existing.exists() && existing.length() > 5 * 1024 * 1024) {
             _uiState.value = state.copy(
                 isDownloaded = true,
@@ -131,6 +132,7 @@ class UpdateViewModel(
             val downloadResult = updater.downloadApk(
                 apkUrl = apkAsset.downloadUrl,
                 versionTag = release.tagName,
+                expectedDigest = apkAsset.digest,
                 onProgress = { progress ->
                     _uiState.value = _uiState.value.copy(downloadProgress = progress)
                 }

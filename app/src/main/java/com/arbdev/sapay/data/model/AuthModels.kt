@@ -29,8 +29,23 @@ data class LoginRequest(
 data class LoginResponse(
     @SerialName("statusCode") val statusCode: Int? = null,
     @SerialName("message") val message: String? = null,
-    @SerialName("result") val result: String? = null
-)
+    @SerialName("result") val result: JsonElement? = null,
+    @SerialName("data") val data: JsonElement? = null
+) {
+    /** Token terbukti string polos di result; toleran bila pindah ke data/objek. */
+    val token: String?
+        get() {
+            fun from(el: JsonElement?): String? = when (el) {
+                is JsonPrimitive -> el.content.takeIf { el.isString && it.isNotBlank() }
+                is JsonObject -> listOf("token", "access_token", "accessToken")
+                    .firstNotNullOfOrNull { key ->
+                        (el[key] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() }
+                    }
+                else -> null
+            }
+            return from(result) ?: from(data)
+        }
+}
 
 @Serializable
 data class UserProfile(
@@ -116,14 +131,6 @@ data class UserProfile(
 }
 
 @Serializable
-data class ProfileResponse(
-    @SerialName("statusCode") val statusCode: Int? = null,
-    @SerialName("message") val message: String? = null,
-    @SerialName("result") val result: JsonElement? = null,
-    @SerialName("data") val data: JsonElement? = null
-)
-
-@Serializable
 data class HistoryTransaction(
     @SerialName("trx_code") val trxCode: String? = null,
     @SerialName("payment_status") val paymentStatus: String? = null,
@@ -147,5 +154,9 @@ data class BillHistoryResponse(
     @SerialName("statusCode") val statusCode: Int? = null,
     @SerialName("total") val total: Int? = null,
     @SerialName("data") val data: List<BillHistoryItem> = emptyList(),
+    @SerialName("result") val result: List<BillHistoryItem> = emptyList(),
     @SerialName("message") val message: String? = null
-)
+) {
+    val items: List<BillHistoryItem>
+        get() = data.ifEmpty { result }
+}

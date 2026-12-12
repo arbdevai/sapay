@@ -343,7 +343,7 @@ class BillingViewModel(
             val result = repository.checkBill(payload)
             result.fold(
                 onSuccess = { response ->
-                    val customer = response.customer
+                    val customer = response.customerInfo
                     if (customer != null) {
                         val initialPackage = customer.regionalPackage ?: customer.activeRegionalPackage
                         _uiState.value = _uiState.value.copy(
