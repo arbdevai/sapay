@@ -24,12 +24,12 @@ object ReceiptLines {
         val status = data.receiptStatus
 
         if (data.isCopy) {
-            lines += center("** SALINAN **", columns, bold = true)
+            lines += center("SALINAN", columns, bold = true)
         }
 
-        // Header toko: nama ukuran ganda, jadi lebar efektif separuh kolom.
-        wrap(data.storeName.uppercase(), columns / 2).forEach {
-            lines += ReceiptLine(it, ReceiptAlign.CENTER, bold = true, doubleSize = true)
+        // Kepala toko satu baris ukuran wajar; nama panjang dibungkus rapi.
+        wrap(data.storeName, columns).forEach {
+            lines += center(it, columns, bold = true)
         }
         if (data.storeAddress.isNotBlank()) {
             wrap(data.storeAddress, columns).forEach { lines += center(it, columns) }
@@ -38,7 +38,7 @@ object ReceiptLines {
             wrap("Telp: ${data.storePhone}", columns).forEach { lines += center(it, columns) }
         }
 
-        lines += divider("=", columns)
+        lines += divider("-", columns)
         wrap(status.titleLabel, columns).forEach { lines += center(it, columns, bold = true) }
         lines += divider("-", columns)
 
@@ -46,22 +46,24 @@ object ReceiptLines {
             lines += row("Waktu", data.paymentDate, columns)
         }
         if (data.trxCode.isNotBlank()) {
-            lines += row("No. Trx", data.trxCode, columns)
+            lines += row("No. Transaksi", data.trxCode, columns)
         }
         if (data.paymentMethod.isNotBlank()) {
             lines += row("Metode", data.paymentMethod, columns)
         }
+        // Status baris biasa tepat di bawah Metode, tanpa cap/bintang.
+        lines += row("Status", status.statusLabel, columns, boldValue = true)
 
         lines += divider("-", columns)
 
         if (data.customerId.isNotBlank()) {
-            lines += row("ID Pelanggan", data.customerId, columns, boldValue = true)
+            lines += row("ID Pelanggan", data.customerId, columns)
         }
         if (data.customerName.isNotBlank()) {
-            lines += row("Nama", data.customerName, columns, boldValue = true)
+            lines += row("Nama", data.customerName, columns)
         }
         if (data.packageName.isNotBlank()) {
-            lines += row("Paket WiFi", data.packageName, columns)
+            lines += row("Paket", data.packageName, columns)
         }
         if (data.billingPeriod.isNotBlank() && data.billingPeriod != "-") {
             lines += row(data.billingPeriodLabel, data.billingPeriod, columns)
@@ -88,22 +90,17 @@ object ReceiptLines {
             boldValue = true
         )
         if (data.customAdminFee > 0) {
-            lines += row("Admin Loket", FormatUtil.formatRupiah(data.customAdminFee), columns)
-            lines += ReceiptLine("(di luar tagihan Starlite)", ReceiptAlign.LEFT)
+            lines += row("Biaya Admin", FormatUtil.formatRupiah(data.customAdminFee), columns)
         }
 
-        lines += divider("=", columns)
+        lines += divider("-", columns)
         lines += center("TOTAL DIBAYAR", columns, bold = true)
         wrap(FormatUtil.formatRupiah(data.grandTotal), columns / 2).forEach {
             lines += ReceiptLine(it, ReceiptAlign.CENTER, bold = true, doubleSize = true)
         }
-        lines += divider("=", columns)
-
-        lines += ReceiptLine("", ReceiptAlign.CENTER)
-        lines += center(status.stampLabel, columns, bold = true)
-        lines += ReceiptLine("", ReceiptAlign.CENTER)
 
         if (data.footerMessage.isNotBlank()) {
+            lines += ReceiptLine("", ReceiptAlign.CENTER)
             wrap(data.footerMessage, columns).forEach { lines += center(it, columns) }
         }
         lines += center("SaPay - Starlite Indonesia", columns)

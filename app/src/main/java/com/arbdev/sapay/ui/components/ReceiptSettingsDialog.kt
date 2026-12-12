@@ -45,7 +45,7 @@ import java.io.FileOutputStream
 private enum class TestPrintState { IDLE, PRINTING, SUCCESS, ERROR }
 
 /**
- * Pengaturan Struk & Printer: identitas toko, logo, admin loket default,
+ * Pengaturan Struk & Printer: identitas toko, logo, biaya admin default,
  * lebar kertas 58/80mm, printer default, dan tes cetak.
  */
 @SuppressLint("MissingPermission")
@@ -291,12 +291,12 @@ fun ReceiptSettingsDialog(
                 SettingsTextField(
                     value = adminFeeText,
                     onValueChange = { adminFeeText = it.filter { ch -> ch.isDigit() } },
-                    label = "Admin loket default (Rp)",
+                    label = "Biaya admin default (Rp)",
                     keyboardType = KeyboardType.Number,
                     prefix = "Rp "
                 )
                 Text(
-                    text = "Admin loket ditambahkan di struk, di luar tagihan Starlite. Isi 0 bila tidak dipakai.",
+                    text = "Biaya admin ditambahkan di struk, di luar tagihan Starlite. Isi 0 bila tidak dipakai.",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary,
                     modifier = Modifier.padding(top = 4.dp)

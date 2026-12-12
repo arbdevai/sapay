@@ -5,7 +5,6 @@ import android.bluetooth.BluetoothDevice
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -23,19 +22,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.arbdev.sapay.data.model.ReceiptData
 import com.arbdev.sapay.data.model.ReceiptStatus
 import com.arbdev.sapay.data.model.StoreConfig
 import com.arbdev.sapay.ui.theme.*
 import com.arbdev.sapay.ui.util.FormatUtil
-import com.arbdev.sapay.ui.util.ReceiptAlign
-import com.arbdev.sapay.ui.util.ReceiptLines
 import com.arbdev.sapay.ui.util.ReceiptRenderUtil
 import com.arbdev.sapay.ui.util.ThermalPrinterUtil
 import kotlinx.coroutines.launch
@@ -44,8 +39,8 @@ import java.io.File
 private enum class PrintState { IDLE, PRINTING, SUCCESS, ERROR }
 
 /**
- * Bottom sheet Struk: pratinjau kertas yang identik dengan hasil cetak,
- * badge status jujur, printer tersimpan untuk cetak langsung, admin loket
+ * Bottom sheet Struk: kartu kertas ringkas label/nilai, status baris biasa
+ * di bawah Metode, printer tersimpan untuk cetak langsung, biaya admin
  * yang bisa diedit, dan kirim WhatsApp teks/gambar.
  */
 @SuppressLint("MissingPermission")
@@ -78,9 +73,7 @@ fun ReceiptPreviewModal(
     var permissionDenied by remember { mutableStateOf(false) }
     var hasPrinted by remember { mutableStateOf(false) }
 
-    val status = receiptData.receiptStatus
     val paperWidthMm = if (storeConfig.paperWidthMm >= 80) 80 else 58
-    val columns = ThermalPrinterUtil.columnsFor(paperWidthMm)
 
     val currentReceipt = remember(receiptData, storeConfig, currentAdminFee, hasPrinted) {
         receiptData.copy(
@@ -161,23 +154,20 @@ fun ReceiptPreviewModal(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(0.92f)
+                .fillMaxHeight(0.9f)
                 .padding(horizontal = 16.dp)
         ) {
-            // Kepala: judul + badge status jujur + pengaturan + tutup
+            // Kepala: judul + pengaturan + tutup, tanpa chip status
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Struk Pembayaran",
-                        style = MaterialTheme.typography.headlineLarge,
-                        color = TextPrimary
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    StatusBadge(status)
-                }
+                Text(
+                    text = "Struk Pembayaran",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = TextPrimary,
+                    modifier = Modifier.weight(1f)
+                )
                 IconButton(
                     onClick = { showSettingsDialog = true },
                     modifier = Modifier.size(48.dp)
@@ -201,17 +191,14 @@ fun ReceiptPreviewModal(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Area gulir: pratinjau kertas + admin loket + printer + status cetak
+            // Area gulir: kartu kertas + biaya admin + printer + status cetak
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
             ) {
-                ReceiptPaperPreview(
-                    data = currentReceipt,
-                    columns = columns
-                )
+                ReceiptPaperPreview(data = currentReceipt)
 
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -222,14 +209,14 @@ fun ReceiptPreviewModal(
                     border = BorderStroke(1.dp, BorderColor),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
+                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Admin Loket",
+                                    text = "Biaya Admin",
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.SemiBold,
                                     color = TextPrimary
@@ -255,7 +242,7 @@ fun ReceiptPreviewModal(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Edit,
-                                    contentDescription = "Ubah admin loket",
+                                    contentDescription = "Ubah biaya admin",
                                     tint = PrimaryBlue,
                                     modifier = Modifier.size(22.dp)
                                 )
@@ -277,7 +264,7 @@ fun ReceiptPreviewModal(
                                     },
                                     label = {
                                         Text(
-                                            "Admin loket",
+                                            "Biaya admin",
                                             style = MaterialTheme.typography.bodyMedium
                                         )
                                     },
@@ -318,7 +305,7 @@ fun ReceiptPreviewModal(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Baris printer tersimpan
+                // Baris printer tersimpan, teks biasa tanpa ikon/dot
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = CardSurface,
@@ -328,24 +315,9 @@ fun ReceiptPreviewModal(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(PrimaryBlueLight),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Print,
-                                contentDescription = null,
-                                tint = PrimaryBlue,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = storeConfig.printerName?.takeIf { it.isNotBlank() }
@@ -359,22 +331,26 @@ fun ReceiptPreviewModal(
                                 color = TextPrimary
                             )
                             Text(
-                                text = "Kertas ${paperWidthMm}mm · $columns kolom",
+                                text = if (storeConfig.printerMac.isNullOrBlank()) {
+                                    "Kertas ${paperWidthMm} mm"
+                                } else {
+                                    "Kertas ${paperWidthMm} mm \u00b7 tersimpan"
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary
                             )
                         }
-                        OutlinedButton(
+                        TextButton(
                             onClick = {
                                 printAfterChoosingPrinter = false
                                 showPrinterDialog = true
                             },
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.height(50.dp)
+                            modifier = Modifier.height(48.dp)
                         ) {
                             Text(
                                 text = if (storeConfig.printerMac.isNullOrBlank()) "Pilih" else "Ganti",
                                 style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
                                 color = PrimaryBlue
                             )
                         }
@@ -623,30 +599,18 @@ fun ReceiptPreviewModal(
     }
 }
 
-@Composable
-private fun StatusBadge(status: ReceiptStatus) {
-    val (bg, fg) = when (status) {
-        ReceiptStatus.LUNAS -> SuccessGreenLight to SuccessGreen
-        ReceiptStatus.MENUNGGU -> AccentOrangeLight to OnAccentOrangeLight
-        ReceiptStatus.KEDALUWARSA -> ErrorRedLight to ErrorRed
-    }
-    Surface(shape = RoundedCornerShape(8.dp), color = bg) {
-        Text(
-            text = status.badgeLabel,
-            style = MaterialTheme.typography.labelSmall,
-            color = fg,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-        )
-    }
-}
-
 /**
- * Pratinjau kertas monospace dari baris yang sama persis dengan cetakan.
- * Ukuran font di sini pengecualian token teks: ini gambar kertas, bukan UI.
+ * Kartu kertas: label abu, nilai hitam, ukuran normal. Status adalah baris
+ * biasa di bawah Metode. Hanya nominal total yang besar.
  */
 @Composable
-private fun ReceiptPaperPreview(data: ReceiptData, columns: Int) {
-    val lines = remember(data, columns) { ReceiptLines.build(data, columns) }
+private fun ReceiptPaperPreview(data: ReceiptData) {
+    val status = data.receiptStatus
+    val statusColor = when (status) {
+        ReceiptStatus.LUNAS -> SuccessGreen
+        ReceiptStatus.MENUNGGU -> OnAccentOrangeLight
+        ReceiptStatus.KEDALUWARSA -> ErrorRed
+    }
     val logoBitmap = remember(data.storeLogoPath) {
         data.storeLogoPath?.let { path ->
             try {
@@ -656,12 +620,6 @@ private fun ReceiptPaperPreview(data: ReceiptData, columns: Int) {
                 null
             }
         }
-    }
-    val baseFontSize = if (columns >= 48) 10.sp else 13.sp
-    val statusColor = when (data.receiptStatus) {
-        ReceiptStatus.LUNAS -> SuccessGreen
-        ReceiptStatus.MENUNGGU -> OnAccentOrangeLight
-        ReceiptStatus.KEDALUWARSA -> ErrorRed
     }
 
     Surface(
@@ -673,47 +631,178 @@ private fun ReceiptPaperPreview(data: ReceiptData, columns: Int) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(horizontal = 18.dp, vertical = 16.dp)
         ) {
             if (logoBitmap != null) {
                 Image(
                     bitmap = logoBitmap.asImageBitmap(),
                     contentDescription = "Logo toko",
                     modifier = Modifier
-                        .size(56.dp)
+                        .size(48.dp)
+                        .align(Alignment.CenterHorizontally)
                         .clip(RoundedCornerShape(12.dp))
                 )
                 Spacer(modifier = Modifier.height(8.dp))
             }
-            lines.forEach { line ->
-                val isStamp = line.text.startsWith("***")
-                val isDivider = line.text.isNotEmpty() &&
-                    line.text.all { ch -> ch == '=' || ch == '-' }
+            if (data.isCopy) {
                 Text(
-                    text = line.text.ifEmpty { " " },
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = if (line.doubleSize) baseFontSize * 1.6f else baseFontSize,
-                    fontWeight = if (line.bold) FontWeight.Bold else FontWeight.Normal,
-                    color = when {
-                        isStamp -> statusColor
-                        isDivider -> TextSecondary
-                        else -> TextPrimary
-                    },
-                    textAlign = when (line.align) {
-                        ReceiptAlign.LEFT -> TextAlign.Start
-                        ReceiptAlign.CENTER -> TextAlign.Center
-                        ReceiptAlign.RIGHT -> TextAlign.End
-                    },
-                    maxLines = 1,
-                    softWrap = false,
+                    text = "SALINAN",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+            }
+            Text(
+                text = data.storeName,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (data.storeAddress.isNotBlank()) {
+                Text(
+                    text = data.storeAddress,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            if (data.storePhone.isNotBlank() && data.storePhone != "-") {
+                Text(
+                    text = "Telp: ${data.storePhone}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            PaperDivider()
+            Text(
+                text = status.titleLabel,
+                style = MaterialTheme.typography.labelSmall,
+                color = PrimaryBlue,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+            PaperDivider()
+
+            if (data.paymentDate.isNotBlank() && data.paymentDate != "-") {
+                PaperRow("Waktu", data.paymentDate)
+            }
+            if (data.trxCode.isNotBlank()) PaperRow("No. Transaksi", data.trxCode)
+            if (data.paymentMethod.isNotBlank()) PaperRow("Metode", data.paymentMethod)
+            PaperRow("Status", status.statusLabel, valueColor = statusColor, boldValue = true)
+
+            PaperDivider()
+
+            if (data.customerId.isNotBlank()) PaperRow("ID Pelanggan", data.customerId)
+            if (data.customerName.isNotBlank()) PaperRow("Nama", data.customerName)
+            if (data.packageName.isNotBlank()) PaperRow("Paket", data.packageName)
+            if (data.billingPeriod.isNotBlank() && data.billingPeriod != "-") {
+                PaperRow(data.billingPeriodLabel, data.billingPeriod)
+            }
+            if (status == ReceiptStatus.MENUNGGU && data.paymentCode.isNotBlank()) {
+                PaperDivider()
+                PaperRow("Kode Bayar", data.paymentCode, boldValue = true)
+                if (data.expiryText.isNotBlank()) PaperRow("Bayar Sebelum", data.expiryText)
+            }
+
+            PaperDivider()
+
+            PaperRow("Biaya Paket", FormatUtil.formatRupiah(data.packageAmount))
+            if (data.channelFee > 0) {
+                PaperRow("Biaya Saluran", FormatUtil.formatRupiah(data.channelFee))
+            }
+            PaperRow(
+                "Total Tagihan Starlite",
+                FormatUtil.formatRupiah(data.starliteTotal),
+                boldLabel = true,
+                boldValue = true
+            )
+            if (data.customAdminFee > 0) {
+                PaperRow("Biaya Admin", FormatUtil.formatRupiah(data.customAdminFee))
+            }
+
+            PaperDivider()
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Text(
+                    text = "TOTAL DIBAYAR",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .then(
-                            if (isDivider) Modifier.clearAndSetSemantics { } else Modifier
-                        )
+                        .weight(1f)
+                        .padding(bottom = 6.dp)
+                )
+                Text(
+                    text = FormatUtil.formatRupiah(data.grandTotal),
+                    style = MaterialTheme.typography.displaySmall,
+                    color = TextPrimary,
+                    textAlign = TextAlign.End
+                )
+            }
+
+            if (data.footerMessage.isNotBlank()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = data.footerMessage,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun PaperDivider() {
+    HorizontalDivider(
+        color = BorderColor,
+        thickness = 1.dp,
+        modifier = Modifier
+            .padding(vertical = 10.dp)
+            .clearAndSetSemantics { }
+    )
+}
+
+@Composable
+private fun PaperRow(
+    label: String,
+    value: String,
+    valueColor: Color = TextPrimary,
+    boldLabel: Boolean = false,
+    boldValue: Boolean = false
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = if (boldLabel) FontWeight.Bold else FontWeight.Normal,
+            color = if (boldLabel) TextPrimary else TextSecondary,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = if (boldValue) FontWeight.Bold else FontWeight.SemiBold,
+            color = valueColor,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1.4f)
+        )
     }
 }

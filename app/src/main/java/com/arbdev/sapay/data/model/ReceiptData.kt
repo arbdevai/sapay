@@ -2,29 +2,22 @@ package com.arbdev.sapay.data.model
 
 import kotlinx.serialization.Serializable
 
-/** Status jujur struk. Cap di kertas/WA mengikuti ini, tidak pernah ditulis mati. */
+/** Status jujur struk, tampil sebagai baris biasa di bawah Metode. */
 enum class ReceiptStatus {
     LUNAS, MENUNGGU, KEDALUWARSA;
 
-    val badgeLabel: String
+    val statusLabel: String
         get() = when (this) {
-            LUNAS -> "LUNAS"
-            MENUNGGU -> "MENUNGGU PEMBAYARAN"
-            KEDALUWARSA -> "KEDALUWARSA"
-        }
-
-    val stampLabel: String
-        get() = when (this) {
-            LUNAS -> "*** L U N A S ***"
-            MENUNGGU -> "*** BELUM LUNAS ***"
-            KEDALUWARSA -> "*** KEDALUWARSA ***"
+            LUNAS -> "Lunas"
+            MENUNGGU -> "Belum Lunas"
+            KEDALUWARSA -> "Kedaluwarsa"
         }
 
     val titleLabel: String
         get() = when (this) {
-            LUNAS -> "BUKTI PEMBAYARAN WIFI"
+            LUNAS -> "BUKTI PEMBAYARAN"
             MENUNGGU -> "BUKTI PEMBUATAN PEMBAYARAN"
-            KEDALUWARSA -> "BUKTI PEMBAYARAN WIFI"
+            KEDALUWARSA -> "BUKTI PEMBAYARAN"
         }
 
     companion object {
@@ -68,7 +61,7 @@ data class ReceiptData(
     val receiptStatus: ReceiptStatus
         get() = ReceiptStatus.fromRaw(status)
 
-    /** Yang dibayar ke Starlite: paket + biaya saluran, tanpa admin loket. */
+    /** Yang dibayar ke Starlite: paket + biaya saluran, tanpa biaya admin. */
     val starliteTotal: Double
         get() = packageAmount + channelFee
 
