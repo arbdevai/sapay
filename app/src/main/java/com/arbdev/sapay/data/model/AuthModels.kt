@@ -134,8 +134,14 @@ data class UserProfile(
 data class HistoryTransaction(
     @SerialName("trx_code") val trxCode: String? = null,
     @SerialName("payment_status") val paymentStatus: String? = null,
-    @SerialName("settlement_date") val settlementDate: String? = null
-)
+    @SerialName("settlement_date") val settlementDate: String? = null,
+    @SerialName("payment_method") val paymentMethod: String? = null,
+    @SerialName("payment_channel") val paymentChannel: String? = null
+) {
+    val methodLabel: String?
+        get() = paymentMethod?.takeIf { it.isNotBlank() }
+            ?: paymentChannel?.takeIf { it.isNotBlank() }
+}
 
 @Serializable
 data class BillHistoryItem(

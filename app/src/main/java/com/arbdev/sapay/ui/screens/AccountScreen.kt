@@ -32,6 +32,7 @@ import com.arbdev.sapay.data.model.StoreConfig
 import com.arbdev.sapay.data.model.UserProfile
 import com.arbdev.sapay.ui.components.NotificationType
 import com.arbdev.sapay.ui.components.ReceiptPreviewModal
+import com.arbdev.sapay.ui.components.ReceiptSettingsDialog
 import com.arbdev.sapay.ui.theme.*
 import com.arbdev.sapay.ui.viewmodel.AuthUiState
 import java.text.SimpleDateFormat
@@ -66,6 +67,7 @@ fun AccountScreen(
     var passwordVisible by remember { mutableStateOf(false) }
     var resetPhoneInput by remember(state.phoneInput) { mutableStateOf(state.phoneInput) }
     var selectedReceiptItem by remember { mutableStateOf<BillHistoryItem?>(null) }
+    var showReceiptSettings by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier
@@ -476,6 +478,84 @@ fun AccountScreen(
         item {
             Spacer(modifier = Modifier.height(12.dp))
 
+            // Pengaturan Struk & Printer (kasir loket, tidak butuh login)
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = CardSurface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(PrimaryBlueLight),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Print,
+                                contentDescription = null,
+                                tint = PrimaryBlue,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Struk & Printer",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = TextPrimary
+                            )
+                            Text(
+                                text = buildString {
+                                    append(storeConfig.storeName)
+                                    append(" · kertas ")
+                                    append(if (storeConfig.paperWidthMm >= 80) "80mm" else "58mm")
+                                    append(" · ")
+                                    append(
+                                        storeConfig.printerName?.takeIf { it.isNotBlank() }
+                                            ?: "printer belum dipilih"
+                                    )
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedButton(
+                        onClick = { showReceiptSettings = true },
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = null,
+                            tint = PrimaryBlue,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Atur Struk & Printer",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = PrimaryBlue
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            Spacer(modifier = Modifier.height(12.dp))
+
             // Notification Permission & Status Card
             Card(
                 shape = RoundedCornerShape(16.dp),
@@ -701,14 +781,31 @@ fun AccountScreen(
         )
     }
 
+    if (showReceiptSettings) {
+        ReceiptSettingsDialog(
+            initialConfig = storeConfig,
+            onDismiss = { showReceiptSettings = false },
+            onSave = { newConfig ->
+                showReceiptSettings = false
+                onSaveStoreConfig(newConfig)
+                onShowNotification("Pengaturan struk disimpan", NotificationType.SUCCESS)
+            }
+        )
+    }
+
     if (selectedReceiptItem != null) {
         val item = selectedReceiptItem!!
-        val packageName = item.regionalPackage?.packageInfo?.name ?: item.regionalPackage?.name ?: "Paket Internet WiFi"
-        val rawSettlementDate = item.transactionList.firstOrNull()?.settlementDate
-        val settlementDate = formatIndonesianDate(rawSettlementDate, withTime = true)
+        val packageName = item.regionalPackage?.packageInfo?.name ?: item.regionalPackage?.name ?: ""
+        // Tanggal/metode dari transaksi yang benar-benar settle, bukan transaksi pertama.
+        val settledTx = item.transactionList.firstOrNull {
+            it.paymentStatus.equals("settle", ignoreCase = true) ||
+                it.paymentStatus.equals("success", ignoreCase = true) ||
+                it.paymentStatus.equals("paid", ignoreCase = true)
+        }
+        val settlementDate = formatIndonesianDate(settledTx?.settlementDate, withTime = true)
         val dueDate = formatIndonesianDate(item.dueDate, withTime = false)
         val customerId = state.profile?.customerId ?: state.phoneInput
-        val customerName = state.profile?.name ?: "Pelanggan Starlite"
+        val customerName = state.profile?.name ?: ""
         val amount = item.amount ?: item.regionalPackage?.price ?: 0.0
 
         ReceiptPreviewModal(
@@ -717,17 +814,18 @@ fun AccountScreen(
                 storeAddress = storeConfig.storeAddress,
                 storePhone = storeConfig.storePhone,
                 storeLogoPath = storeConfig.storeLogoUri,
-                trxCode = item.code ?: "INV-${item.id?.take(8) ?: System.currentTimeMillis()}",
-                paymentDate = if (settlementDate != "-") settlementDate else dueDate,
+                trxCode = settledTx?.trxCode?.takeIf { it.isNotBlank() } ?: item.code ?: "",
+                paymentDate = if (settlementDate != "-") settlementDate else "",
                 customerId = customerId,
                 customerName = customerName,
                 packageName = packageName,
-                billingPeriod = dueDate,
+                billingPeriod = if (dueDate != "-") dueDate else "",
+                billingPeriodLabel = "Jatuh Tempo",
                 packageAmount = amount,
                 channelFee = 0.0,
                 customAdminFee = storeConfig.customAdminFee,
                 totalAmount = amount + storeConfig.customAdminFee,
-                paymentMethod = "Lunas",
+                paymentMethod = settledTx?.methodLabel ?: "",
                 status = "LUNAS",
                 footerMessage = storeConfig.storeFooter
             ),

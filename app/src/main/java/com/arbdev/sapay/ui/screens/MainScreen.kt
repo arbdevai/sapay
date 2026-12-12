@@ -34,7 +34,9 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.arbdev.sapay.ui.components.InAppNotificationBanner
 import com.arbdev.sapay.ui.components.InAppNotificationData
 import com.arbdev.sapay.ui.components.NotificationPermissionDialog
+import com.arbdev.sapay.data.model.ReceiptData
 import com.arbdev.sapay.ui.components.NotificationType
+import com.arbdev.sapay.ui.components.ReceiptPreviewModal
 import com.arbdev.sapay.ui.util.StatusBarNotificationUtil
 import com.arbdev.sapay.ui.theme.*
 import com.arbdev.sapay.ui.viewmodel.AuthViewModel
@@ -64,6 +66,7 @@ fun MainScreen(
     var currentSubScreen by remember { mutableStateOf(BillingSubScreen.DASHBOARD) }
 
     var currentNotification by remember { mutableStateOf<InAppNotificationData?>(null) }
+    var showTransactionReceipt by remember { mutableStateOf(false) }
 
     // Back dari detail: pembayaran pending tersimpan di tab Transaksi
     BackHandler(enabled = currentSubScreen != BillingSubScreen.DASHBOARD) {
@@ -360,8 +363,8 @@ fun MainScreen(
                                     currentSubScreen = BillingSubScreen.DASHBOARD
                                 },
                                 onPrintReceipt = {
-                                    selectedTab = MainTab.BILLING
-                                    currentSubScreen = BillingSubScreen.DETAIL
+                                    // Struk langsung dari tab Transaksi, tanpa mampir detail.
+                                    showTransactionReceipt = true
                                 },
                                 onRefresh = { billingViewModel.refreshTransaction() },
                                 onQueryChanged = billingViewModel::onQueryChanged,
@@ -474,6 +477,53 @@ fun MainScreen(
             downloadError = updateState.downloadError,
             onDismiss = { updateViewModel.showChangelog(false) },
             onUpdateClick = { updateViewModel.startDownloadAndInstall(context) }
+        )
+    }
+
+    // Struk langsung dari tab Transaksi (keadaan LUNAS)
+    if (showTransactionReceipt) {
+        val payment = billingState.currentPayment
+        val pending = billingState.pendingLocal
+        val grandTotal = payment?.grandTotal ?: pending?.amount ?: 0.0
+        val pkg = billingState.selectedPackage
+            ?: billingState.customerInfo?.activeRegionalPackage
+            ?: billingState.customerInfo?.regionalPackage
+        val packagePrice = pkg?.price ?: grandTotal
+        val channelFee = (grandTotal - packagePrice).coerceAtLeast(0.0)
+        ReceiptPreviewModal(
+            receiptData = ReceiptData(
+                storeName = billingState.storeConfig.storeName,
+                storeAddress = billingState.storeConfig.storeAddress,
+                storePhone = billingState.storeConfig.storePhone,
+                storeLogoPath = billingState.storeConfig.storeLogoUri,
+                trxCode = payment?.trxCode ?: pending?.trxCode ?: "",
+                paymentDate = java.text.SimpleDateFormat(
+                    "dd MMM yyyy HH:mm",
+                    java.util.Locale("id", "ID")
+                ).format(java.util.Date()),
+                customerId = billingState.customerInfo?.customerId
+                    ?: pending?.customerId?.takeIf { it.isNotBlank() }
+                    ?: pending?.customerQuery
+                    ?: billingState.queryInput,
+                customerName = billingState.customerInfo?.name ?: "",
+                packageName = pkg?.packageInfo?.name ?: pkg?.name
+                    ?: billingState.customerInfo?.packageDisplayName ?: "",
+                billingPeriod = billingState.customerInfo?.activePackageExpireDate ?: "",
+                billingPeriodLabel = "Jatuh Tempo",
+                packageAmount = packagePrice,
+                channelFee = channelFee,
+                customAdminFee = billingState.storeConfig.customAdminFee,
+                totalAmount = grandTotal + billingState.storeConfig.customAdminFee,
+                paymentMethod = payment?.paymentMethod ?: pending?.paymentMethod ?: "",
+                status = "LUNAS",
+                footerMessage = billingState.storeConfig.storeFooter
+            ),
+            storeConfig = billingState.storeConfig,
+            onDismiss = { showTransactionReceipt = false },
+            onSaveStoreConfig = billingViewModel::saveStoreConfig,
+            onShowNotification = { msg, type ->
+                currentNotification = InAppNotificationData(message = msg, type = type)
+            }
         )
     }
 

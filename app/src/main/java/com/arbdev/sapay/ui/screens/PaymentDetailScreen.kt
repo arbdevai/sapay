@@ -36,6 +36,7 @@ import com.arbdev.sapay.ui.components.PaymentSteps
 import com.arbdev.sapay.ui.components.ReceiptPreviewModal
 import com.arbdev.sapay.ui.theme.*
 import com.arbdev.sapay.ui.util.QrisDownloadUtil
+import com.arbdev.sapay.ui.util.PaymentTimeUtil
 import com.arbdev.sapay.ui.util.QrCodeGenerator
 import com.arbdev.sapay.ui.viewmodel.BillingUiState
 import java.text.SimpleDateFormat
@@ -435,12 +436,29 @@ fun PaymentDetailScreen(
     if (showReceiptModal && payment != null) {
         val todayStr = SimpleDateFormat("dd MMM yyyy HH:mm", Locale("id", "ID")).format(Date())
         val pkg = state.selectedPackage ?: state.customerInfo?.activeRegionalPackage ?: state.customerInfo?.regionalPackage
-        val packageName = pkg?.packageInfo?.name ?: pkg?.name ?: "Paket Internet Starlite"
+        val packageName = pkg?.packageInfo?.name ?: pkg?.name
+            ?: state.customerInfo?.packageDisplayName ?: ""
         val packagePrice = pkg?.price ?: payment.grandTotal ?: 0.0
         val channelFee = ((payment.grandTotal ?: 0.0) - packagePrice).coerceAtLeast(0.0)
         val billingPeriod = state.customerInfo?.activePackageExpireDate ?: ""
         val customAdminFee = state.storeConfig.customAdminFee
         val totalAmount = (payment.grandTotal ?: packagePrice) + customAdminFee
+        val settledReceipt = state.isPaymentSuccess ||
+            com.arbdev.sapay.ui.viewmodel.isSettledStatus(payment.paymentStatus)
+        val expiredReceipt = !settledReceipt &&
+            (com.arbdev.sapay.ui.viewmodel.isExpiredStatus(payment.paymentStatus) ||
+                state.isLocallyExpired)
+        // Kode bayar untuk struk pending: VA/gerai saja. Payload QRIS tidak
+        // dicetak sebagai teks karena sangat panjang dan bukan kode ketik.
+        val receiptPaymentCode = payment.paymentCode
+            ?: payment.va?.va
+            ?: if (payment.paymentMethod?.contains("INDOMARET", ignoreCase = true) == true ||
+                payment.paymentMethod?.contains("ALFAMART", ignoreCase = true) == true
+            ) {
+                payment.paymentNumber ?: ""
+            } else {
+                ""
+            }
 
         ReceiptPreviewModal(
             receiptData = ReceiptData(
@@ -448,18 +466,25 @@ fun PaymentDetailScreen(
                 storeAddress = state.storeConfig.storeAddress,
                 storePhone = state.storeConfig.storePhone,
                 storeLogoPath = state.storeConfig.storeLogoUri,
-                trxCode = payment.trxCode ?: "-",
+                trxCode = payment.trxCode ?: "",
                 paymentDate = todayStr,
                 customerId = state.customerInfo?.customerId ?: state.queryInput,
-                customerName = state.customerInfo?.name ?: "Pelanggan Starlite",
+                customerName = state.customerInfo?.name ?: "",
                 packageName = packageName,
                 billingPeriod = billingPeriod,
+                billingPeriodLabel = "Jatuh Tempo",
                 packageAmount = packagePrice,
                 channelFee = channelFee,
                 customAdminFee = customAdminFee,
                 totalAmount = totalAmount,
-                paymentMethod = payment.paymentMethod ?: "Online",
-                status = if (state.isPaymentSuccess || com.arbdev.sapay.ui.viewmodel.isSettledStatus(payment.paymentStatus)) "LUNAS" else "PENDING",
+                paymentMethod = payment.paymentMethod ?: "",
+                status = when {
+                    settledReceipt -> "LUNAS"
+                    expiredReceipt -> "KEDALUWARSA"
+                    else -> "MENUNGGU"
+                },
+                paymentCode = receiptPaymentCode,
+                expiryText = state.paymentExpiryMillis?.let { PaymentTimeUtil.formatWib(it) } ?: "",
                 footerMessage = state.storeConfig.storeFooter
             ),
             storeConfig = state.storeConfig,

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.doublePreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -43,6 +44,7 @@ class AppPreferences(private val context: Context) {
         // Preferensi Printer Bluetooth
         val KEY_PRINTER_MAC = stringPreferencesKey("printer_mac")
         val KEY_PRINTER_NAME = stringPreferencesKey("printer_name")
+        val KEY_PAPER_WIDTH_MM = intPreferencesKey("paper_width_mm")
     }
 
     val savedCustomerId: Flow<String> = context.dataStore.data.map { preferences ->
@@ -110,7 +112,8 @@ class AppPreferences(private val context: Context) {
             customAdminFee = preferences[KEY_STORE_ADMIN_FEE] ?: 2500.0,
             storeLogoUri = preferences[KEY_STORE_LOGO_URI],
             printerMac = preferences[KEY_PRINTER_MAC],
-            printerName = preferences[KEY_PRINTER_NAME]
+            printerName = preferences[KEY_PRINTER_NAME],
+            paperWidthMm = if ((preferences[KEY_PAPER_WIDTH_MM] ?: 58) >= 80) 80 else 58
         )
     }
 
@@ -147,6 +150,18 @@ class AppPreferences(private val context: Context) {
             } else {
                 preferences.remove(KEY_STORE_LOGO_URI)
             }
+            // Printer default dan lebar kertas ikut tersimpan (sebelumnya hilang).
+            if (config.printerMac != null) {
+                preferences[KEY_PRINTER_MAC] = config.printerMac
+            } else {
+                preferences.remove(KEY_PRINTER_MAC)
+            }
+            if (config.printerName != null) {
+                preferences[KEY_PRINTER_NAME] = config.printerName
+            } else {
+                preferences.remove(KEY_PRINTER_NAME)
+            }
+            preferences[KEY_PAPER_WIDTH_MM] = if (config.paperWidthMm >= 80) 80 else 58
         }
     }
 

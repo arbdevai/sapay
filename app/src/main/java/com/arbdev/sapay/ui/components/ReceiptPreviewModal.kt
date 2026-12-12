@@ -1,16 +1,14 @@
 package com.arbdev.sapay.ui.components
 
-import com.arbdev.sapay.ui.util.FormatUtil
-
+import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.graphics.BitmapFactory
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -21,30 +19,37 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.arbdev.sapay.data.model.ReceiptData
+import com.arbdev.sapay.data.model.ReceiptStatus
 import com.arbdev.sapay.data.model.StoreConfig
-import com.arbdev.sapay.ui.theme.PrimaryBlue
-import com.arbdev.sapay.ui.theme.PrimaryBlueDark
-import com.arbdev.sapay.ui.theme.TextPrimary
-import com.arbdev.sapay.ui.theme.TextSecondary
+import com.arbdev.sapay.ui.theme.*
+import com.arbdev.sapay.ui.util.FormatUtil
+import com.arbdev.sapay.ui.util.ReceiptAlign
+import com.arbdev.sapay.ui.util.ReceiptLines
 import com.arbdev.sapay.ui.util.ReceiptRenderUtil
 import com.arbdev.sapay.ui.util.ThermalPrinterUtil
 import kotlinx.coroutines.launch
 import java.io.File
-import java.util.Locale
 
+private enum class PrintState { IDLE, PRINTING, SUCCESS, ERROR }
+
+/**
+ * Bottom sheet Struk: pratinjau kertas yang identik dengan hasil cetak,
+ * badge status jujur, printer tersimpan untuk cetak langsung, admin loket
+ * yang bisa diedit, dan kirim WhatsApp teks/gambar.
+ */
+@SuppressLint("MissingPermission")
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReceiptPreviewModal(
     receiptData: ReceiptData,
@@ -55,18 +60,29 @@ fun ReceiptPreviewModal(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    val permissionGate = rememberBluetoothPermissionGate()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var showPrinterDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
+    var printAfterChoosingPrinter by remember { mutableStateOf(false) }
 
-    // State biaya admin kustom yang bisa diedit langsung di preview struk
-    var currentAdminFee by remember { mutableStateOf(storeConfig.customAdminFee) }
+    var currentAdminFee by remember(storeConfig.customAdminFee) {
+        mutableStateOf(storeConfig.customAdminFee)
+    }
     var isEditingAdminFee by remember { mutableStateOf(false) }
     var adminFeeInput by remember { mutableStateOf(currentAdminFee.toInt().toString()) }
 
-    // Kalkulasi data struk terkini
-    val currentReceipt = remember(receiptData, storeConfig, currentAdminFee) {
-        val total = receiptData.packageAmount + receiptData.channelFee + currentAdminFee
+    var printState by remember { mutableStateOf(PrintState.IDLE) }
+    var printMessage by remember { mutableStateOf("") }
+    var permissionDenied by remember { mutableStateOf(false) }
+    var hasPrinted by remember { mutableStateOf(false) }
+
+    val status = receiptData.receiptStatus
+    val paperWidthMm = if (storeConfig.paperWidthMm >= 80) 80 else 58
+    val columns = ThermalPrinterUtil.columnsFor(paperWidthMm)
+
+    val currentReceipt = remember(receiptData, storeConfig, currentAdminFee, hasPrinted) {
         receiptData.copy(
             storeName = storeConfig.storeName,
             storeAddress = storeConfig.storeAddress,
@@ -74,499 +90,630 @@ fun ReceiptPreviewModal(
             storeLogoPath = storeConfig.storeLogoUri,
             footerMessage = storeConfig.storeFooter,
             customAdminFee = currentAdminFee,
-            totalAmount = total
+            totalAmount = receiptData.packageAmount + receiptData.channelFee + currentAdminFee,
+            isCopy = hasPrinted
         )
     }
 
-    fun formatRupiah(amount: Double): String {
-        return FormatUtil.formatRupiah(amount)
+    fun doPrint(device: BluetoothDevice) {
+        if (printState == PrintState.PRINTING) return
+        printState = PrintState.PRINTING
+        printMessage = ""
+        permissionDenied = false
+        coroutineScope.launch {
+            val result = ThermalPrinterUtil.printReceipt(
+                context = context,
+                device = device,
+                data = currentReceipt,
+                paperWidthMm = paperWidthMm
+            )
+            if (result.isSuccess) {
+                hasPrinted = true
+                printState = PrintState.SUCCESS
+                printMessage = "Data struk terkirim ke printer. Periksa kertas keluar dengan benar."
+                onSaveStoreConfig(
+                    storeConfig.copy(
+                        printerMac = device.address,
+                        printerName = device.name,
+                        customAdminFee = currentAdminFee
+                    )
+                )
+            } else {
+                printState = PrintState.ERROR
+                printMessage = result.exceptionOrNull()?.message
+                    ?: "Gagal mencetak. Pastikan printer menyala, kertas terisi, dan HP dekat printer."
+            }
+        }
     }
 
-    Dialog(
+    fun onPrintClick() {
+        if (printState == PrintState.PRINTING) return
+        permissionGate.request(
+            onGranted = {
+                permissionDenied = false
+                val saved = ThermalPrinterUtil.findBondedPrinter(context, storeConfig.printerMac)
+                if (saved != null) {
+                    doPrint(saved)
+                } else {
+                    printAfterChoosingPrinter = true
+                    showPrinterDialog = true
+                    if (!storeConfig.printerMac.isNullOrBlank()) {
+                        printState = PrintState.ERROR
+                        printMessage = "Printer tersimpan tidak ditemukan. Pilih printer lain di bawah ini."
+                    }
+                }
+            },
+            onDenied = {
+                permissionDenied = true
+                printState = PrintState.ERROR
+                printMessage = "Izin Bluetooth belum diberikan, jadi SaPay tidak bisa " +
+                    "terhubung ke printer. Berikan izin Bluetooth lalu coba lagi."
+            }
+        )
+    }
+
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        sheetState = sheetState,
+        containerColor = BackgroundLight,
+        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
     ) {
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = Color(0xFFF1F5F9),
-            tonalElevation = 8.dp,
+        Column(
             modifier = Modifier
-                .fillMaxWidth(0.95f)
+                .fillMaxWidth()
                 .fillMaxHeight(0.92f)
-                .padding(vertical = 12.dp)
+                .padding(horizontal = 16.dp)
         ) {
+            // Kepala: judul + badge status jujur + pengaturan + tutup
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Struk Pembayaran",
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = TextPrimary
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    StatusBadge(status)
+                }
+                IconButton(
+                    onClick = { showSettingsDialog = true },
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Settings,
+                        contentDescription = "Pengaturan struk dan printer",
+                        tint = PrimaryBlue,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+                IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Tutup struk",
+                        tint = TextPrimary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Area gulir: pratinjau kertas + admin loket + printer + status cetak
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp)
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
             ) {
-                // Top Header Bar Modal
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+                ReceiptPaperPreview(
+                    data = currentReceipt,
+                    columns = columns
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Admin loket, bisa diedit inline
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = CardSurface,
+                    border = BorderStroke(1.dp, BorderColor),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Tutup",
-                            tint = TextPrimary
-                        )
-                    }
-
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Pratinjau Nota Pelanggan",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary
-                        )
-                        Text(
-                            text = "Siap dicetak atau dibagikan",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary
-                        )
-                    }
-
-                    IconButton(onClick = { showSettingsDialog = true }) {
-                        Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = "Pengaturan Toko",
-                            tint = PrimaryBlue
-                        )
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Admin Loket",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = TextPrimary
+                                )
+                                Text(
+                                    text = "Di luar tagihan Starlite",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextSecondary
+                                )
+                            }
+                            Text(
+                                text = FormatUtil.formatRupiah(currentAdminFee),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = TextPrimary
+                            )
+                            IconButton(
+                                onClick = {
+                                    isEditingAdminFee = !isEditingAdminFee
+                                    adminFeeInput = currentAdminFee.toInt().toString()
+                                },
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Edit,
+                                    contentDescription = "Ubah admin loket",
+                                    tint = PrimaryBlue,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                        if (isEditingAdminFee) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedTextField(
+                                    value = adminFeeInput,
+                                    onValueChange = { input ->
+                                        adminFeeInput = input.filter { it.isDigit() }
+                                    },
+                                    prefix = {
+                                        Text("Rp ", style = MaterialTheme.typography.bodyMedium)
+                                    },
+                                    label = {
+                                        Text(
+                                            "Admin loket",
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                    },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    singleLine = true,
+                                    textStyle = MaterialTheme.typography.bodyLarge,
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = PrimaryBlue,
+                                        unfocusedBorderColor = BorderColor,
+                                        focusedContainerColor = CardSurface,
+                                        unfocusedContainerColor = CardSurface
+                                    ),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Button(
+                                    onClick = {
+                                        val newFee = adminFeeInput.toDoubleOrNull() ?: 0.0
+                                        currentAdminFee = newFee
+                                        isEditingAdminFee = false
+                                        onSaveStoreConfig(storeConfig.copy(customAdminFee = newFee))
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
+                                    shape = RoundedCornerShape(16.dp),
+                                    modifier = Modifier.height(50.dp)
+                                ) {
+                                    Text(
+                                        text = "Simpan",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
-                // Scrollable Container Struk Kertas
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
-                    contentAlignment = Alignment.TopCenter
+                // Baris printer tersimpan
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = CardSurface,
+                    border = BorderStroke(1.dp, BorderColor),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    // Struk Kertas Thermal Putih Bersih
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color.White,
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 6.dp, vertical = 8.dp)
-                            .shadow(
-                                elevation = 8.dp,
-                                shape = RoundedCornerShape(16.dp),
-                                spotColor = Color.Black.copy(alpha = 0.15f)
-                            )
-                            .border(1.dp, Color(0xFFE2E8F0), RoundedCornerShape(16.dp))
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(
+                        Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(20.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(PrimaryBlueLight),
+                            contentAlignment = Alignment.Center
                         ) {
-                            // Logo Toko jika ada
-                            val logoBitmap = remember(currentReceipt.storeLogoPath) {
-                                currentReceipt.storeLogoPath?.let { path ->
-                                    try {
-                                        val file = File(path)
-                                        if (file.exists()) BitmapFactory.decodeFile(file.absolutePath) else null
-                                    } catch (_: Exception) { null }
-                                }
-                            }
-
-                            if (logoBitmap != null) {
-                                Image(
-                                    bitmap = logoBitmap.asImageBitmap(),
-                                    contentDescription = "Logo Toko",
-                                    modifier = Modifier
-                                        .size(64.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                            }
-
-                            // Nama & Alamat Toko
-                            Text(
-                                text = currentReceipt.storeName.uppercase(),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp,
-                                fontFamily = FontFamily.Monospace,
-                                color = TextPrimary,
-                                textAlign = TextAlign.Center
+                            Icon(
+                                imageVector = Icons.Default.Print,
+                                contentDescription = null,
+                                tint = PrimaryBlue,
+                                modifier = Modifier.size(24.dp)
                             )
-
-                            if (currentReceipt.storeAddress.isNotBlank()) {
-                                Text(
-                                    text = currentReceipt.storeAddress,
-                                    fontSize = 12.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    color = TextSecondary,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                            if (currentReceipt.storePhone.isNotBlank() && currentReceipt.storePhone != "-") {
-                                Text(
-                                    text = "Telp: ${currentReceipt.storePhone}",
-                                    fontSize = 12.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    color = TextSecondary,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(10.dp))
-                            DashedDivider()
-                            Spacer(modifier = Modifier.height(10.dp))
-
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "BUKTI PEMBAYARAN WIFI",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                fontFamily = FontFamily.Monospace,
-                                color = PrimaryBlueDark
+                                text = storeConfig.printerName?.takeIf { it.isNotBlank() }
+                                    ?: if (storeConfig.printerMac.isNullOrBlank()) {
+                                        "Belum pilih printer"
+                                    } else {
+                                        "Printer tersimpan"
+                                    },
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = TextPrimary
                             )
-
-                            Spacer(modifier = Modifier.height(8.dp))
-
-                            ReceiptRowText(label = "Waktu", value = currentReceipt.paymentDate)
-                            ReceiptRowText(label = "No. Trx", value = currentReceipt.trxCode)
-                            ReceiptRowText(label = "Metode", value = currentReceipt.paymentMethod)
-
-                            Spacer(modifier = Modifier.height(10.dp))
-                            DashedDivider()
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            ReceiptRowText(label = "ID Pelanggan", value = currentReceipt.customerId, boldValue = true)
-                            ReceiptRowText(label = "Nama", value = currentReceipt.customerName, boldValue = true)
-                            ReceiptRowText(label = "Paket WiFi", value = currentReceipt.packageName)
-                            if (currentReceipt.billingPeriod.isNotBlank()) {
-                                ReceiptRowText(label = "Periode", value = currentReceipt.billingPeriod)
-                            }
-
-                            Spacer(modifier = Modifier.height(10.dp))
-                            DashedDivider()
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            // Rincian Biaya
-                            ReceiptRowText(label = "Biaya Paket", value = formatRupiah(currentReceipt.packageAmount))
-                            if (currentReceipt.channelFee > 0) {
-                                ReceiptRowText(label = "Biaya Saluran", value = formatRupiah(currentReceipt.channelFee))
-                            }
-
-                            // Biaya Admin Toko (Bisa Diedit Cepat)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 2.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = "Biaya Admin Toko",
-                                        fontSize = 12.5.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                        color = TextSecondary
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    IconButton(
-                                        onClick = {
-                                            isEditingAdminFee = !isEditingAdminFee
-                                            adminFeeInput = currentAdminFee.toInt().toString()
-                                        },
-                                        modifier = Modifier.size(20.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Edit,
-                                            contentDescription = "Ubah Biaya Admin",
-                                            tint = PrimaryBlue,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                    }
-                                }
-
-                                Text(
-                                    text = formatRupiah(currentAdminFee),
-                                    fontSize = 12.5.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold,
-                                    color = TextPrimary
-                                )
-                            }
-
-                            // Form Edit Cepat Biaya Admin
-                            AnimatedVisibility(visible = isEditingAdminFee) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    OutlinedTextField(
-                                        value = adminFeeInput,
-                                        onValueChange = { adminFeeInput = it.filter { c -> c.isDigit() } },
-                                        prefix = { Text("Rp ", fontSize = 12.sp) },
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                        singleLine = true,
-                                        modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(8.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Button(
-                                        onClick = {
-                                            val newFee = adminFeeInput.toDoubleOrNull() ?: 0.0
-                                            currentAdminFee = newFee
-                                            isEditingAdminFee = false
-                                            onSaveStoreConfig(storeConfig.copy(customAdminFee = newFee))
-                                        },
-                                        shape = RoundedCornerShape(8.dp)
-                                    ) {
-                                        Text("Set", fontSize = 12.sp)
-                                    }
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Divider(color = PrimaryBlueDark, thickness = 2.dp)
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            // TOTAL BAYAR
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "TOTAL BAYAR",
-                                    fontSize = 14.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = PrimaryBlueDark
-                                )
-                                Text(
-                                    text = formatRupiah(currentReceipt.totalAmount),
-                                    fontSize = 16.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = PrimaryBlueDark
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(12.dp))
-                            DashedDivider()
-                            Spacer(modifier = Modifier.height(14.dp))
-
-                            // Badge Status LUNAS
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = Color(0xFFDCFCE7),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF16A34A))
-                            ) {
-                                Text(
-                                    text = "★ L U N A S ★",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Monospace,
-                                    color = Color(0xFF15803D),
-                                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp)
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(14.dp))
-
                             Text(
-                                text = currentReceipt.footerMessage,
-                                fontSize = 11.5.sp,
-                                fontFamily = FontFamily.Monospace,
-                                color = TextSecondary,
-                                textAlign = TextAlign.Center
+                                text = "Kertas ${paperWidthMm}mm · $columns kolom",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary
                             )
-
-                            Spacer(modifier = Modifier.height(4.dp))
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                printAfterChoosingPrinter = false
+                                showPrinterDialog = true
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.height(50.dp)
+                        ) {
                             Text(
-                                text = "SaPay • Starlite Indonesia Payment",
-                                fontSize = 10.sp,
-                                color = Color(0xFF94A3B8),
-                                textAlign = TextAlign.Center
+                                text = if (storeConfig.printerMac.isNullOrBlank()) "Pilih" else "Ganti",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = PrimaryBlue
                             )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                if (printState == PrintState.SUCCESS || printState == PrintState.ERROR) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    val success = printState == PrintState.SUCCESS
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (success) SuccessGreenLight else ErrorRedLight,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = if (success) {
+                                        Icons.Default.CheckCircle
+                                    } else {
+                                        Icons.Default.ErrorOutline
+                                    },
+                                    contentDescription = null,
+                                    tint = if (success) SuccessGreen else ErrorRed,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = printMessage,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (success) SuccessGreen else ErrorRed,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            if (permissionDenied) {
+                                Spacer(modifier = Modifier.height(12.dp))
+                                OutlinedButton(
+                                    onClick = { openAppSettings(context) },
+                                    shape = RoundedCornerShape(16.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(50.dp)
+                                ) {
+                                    Text(
+                                        text = "Buka Pengaturan Aplikasi",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = PrimaryBlue
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
 
-                // Action Buttons Bar di Bawah
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    // Tombol Cetak Thermal Bluetooth
-                    Button(
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            // Tombol utama sticky + WhatsApp
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 16.dp)
+            ) {
+                Button(
+                    onClick = { onPrintClick() },
+                    enabled = printState != PrintState.PRINTING,
+                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                ) {
+                    when (printState) {
+                        PrintState.PRINTING -> {
+                            CircularProgressIndicator(
+                                color = Color.White,
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Mengirim ke printer...",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        PrintState.SUCCESS -> {
+                            Icon(
+                                imageVector = Icons.Default.Print,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Cetak Lagi (Salinan)",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        PrintState.ERROR -> {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Coba Cetak Lagi",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        PrintState.IDLE -> {
+                            Icon(
+                                imageVector = Icons.Default.Print,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Cetak Struk",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
                         onClick = {
-                            showPrinterDialog = true
+                            ReceiptRenderUtil.shareReceiptAsText(context, currentReceipt)
+                            onShowNotification(
+                                "Membagikan struk teks ke WhatsApp",
+                                NotificationType.INFO
+                            )
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
+                            .weight(1f)
+                            .height(50.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Print,
+                            imageVector = Icons.Default.Chat,
                             contentDescription = null,
+                            tint = SuccessGreen,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Cetak ke Printer Bluetooth",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.5.sp
+                            text = "WA Teks",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = TextPrimary
                         )
                     }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // Row Tombol Bagikan WhatsApp (Teks & Gambar)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    OutlinedButton(
+                        onClick = {
+                            val result = ReceiptRenderUtil.shareReceiptAsImage(
+                                context,
+                                currentReceipt,
+                                paperWidthMm
+                            )
+                            if (result.isSuccess) {
+                                onShowNotification(
+                                    "Membagikan gambar struk ke WhatsApp",
+                                    NotificationType.INFO
+                                )
+                            } else {
+                                onShowNotification(
+                                    result.exceptionOrNull()?.message
+                                        ?: "Gagal membagikan gambar struk",
+                                    NotificationType.ERROR
+                                )
+                            }
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(50.dp)
                     ) {
-                        OutlinedButton(
-                            onClick = {
-                                ReceiptRenderUtil.shareReceiptAsText(context, currentReceipt)
-                                onShowNotification("Membagikan struk teks ke WhatsApp", NotificationType.INFO)
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(44.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Chat,
-                                contentDescription = null,
-                                tint = Color(0xFF16A34A),
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Kirim WA Teks",
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = TextPrimary
-                            )
-                        }
-
-                        OutlinedButton(
-                            onClick = {
-                                val result = ReceiptRenderUtil.shareReceiptAsImage(context, currentReceipt)
-                                if (result.isSuccess) {
-                                    onShowNotification("Membagikan gambar struk ke WhatsApp", NotificationType.INFO)
-                                } else {
-                                    onShowNotification(result.exceptionOrNull()?.message ?: "Gagal membagikan gambar", NotificationType.ERROR)
-                                }
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(44.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Image,
-                                contentDescription = null,
-                                tint = PrimaryBlue,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Kirim WA Gambar",
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = TextPrimary
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Default.Image,
+                            contentDescription = null,
+                            tint = PrimaryBlue,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "WA Gambar",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = TextPrimary
+                        )
                     }
                 }
             }
         }
     }
 
-    // Dialog Pemilihan Printer Bluetooth
     if (showPrinterDialog) {
         PrinterSelectionDialog(
             selectedMac = storeConfig.printerMac,
-            onDismiss = { showPrinterDialog = false },
-            onPrinterSelected = { device: BluetoothDevice ->
+            paperWidthMm = paperWidthMm,
+            confirmLabel = if (printAfterChoosingPrinter) "Cetak ke Printer Ini" else "Jadikan Printer Default",
+            onDismiss = {
                 showPrinterDialog = false
-                onShowNotification("Menghubungkan ke ${device.name ?: "Printer"}...", NotificationType.INFO)
-                coroutineScope.launch {
-                    val printResult = ThermalPrinterUtil.printReceipt(context, device, currentReceipt)
-                    if (printResult.isSuccess) {
-                        onShowNotification("Nota berhasil dicetak!", NotificationType.SUCCESS)
-                        // Simpan printer preference
-                        onSaveStoreConfig(
-                            storeConfig.copy(
-                                printerMac = device.address,
-                                printerName = device.name
-                            )
-                        )
-                    } else {
-                        onShowNotification(
-                            printResult.exceptionOrNull()?.message ?: "Gagal mencetak nota",
-                            NotificationType.ERROR
-                        )
-                    }
+                printAfterChoosingPrinter = false
+            },
+            onPrinterSelected = { device ->
+                showPrinterDialog = false
+                onSaveStoreConfig(
+                    storeConfig.copy(
+                        printerMac = device.address,
+                        printerName = device.name,
+                        customAdminFee = currentAdminFee
+                    )
+                )
+                if (printAfterChoosingPrinter) {
+                    printAfterChoosingPrinter = false
+                    doPrint(device)
+                } else {
+                    onShowNotification(
+                        "Printer default disimpan: ${device.name ?: "Printer Bluetooth"}",
+                        NotificationType.SUCCESS
+                    )
                 }
             }
         )
     }
 
-    // Dialog Pengaturan Toko & Logo
     if (showSettingsDialog) {
         ReceiptSettingsDialog(
-            initialConfig = storeConfig,
+            initialConfig = storeConfig.copy(customAdminFee = currentAdminFee),
             onDismiss = { showSettingsDialog = false },
             onSave = { newConfig ->
                 showSettingsDialog = false
                 currentAdminFee = newConfig.customAdminFee
                 onSaveStoreConfig(newConfig)
-                onShowNotification("Pengaturan nota berhasil disimpan", NotificationType.SUCCESS)
+                onShowNotification("Pengaturan struk disimpan", NotificationType.SUCCESS)
             }
         )
     }
 }
 
 @Composable
-private fun ReceiptRowText(label: String, value: String, boldValue: Boolean = false) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 2.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
+private fun StatusBadge(status: ReceiptStatus) {
+    val (bg, fg) = when (status) {
+        ReceiptStatus.LUNAS -> SuccessGreenLight to SuccessGreen
+        ReceiptStatus.MENUNGGU -> AccentOrangeLight to OnAccentOrangeLight
+        ReceiptStatus.KEDALUWARSA -> ErrorRedLight to ErrorRed
+    }
+    Surface(shape = RoundedCornerShape(8.dp), color = bg) {
         Text(
-            text = label,
-            fontSize = 12.sp,
-            fontFamily = FontFamily.Monospace,
-            color = TextSecondary
-        )
-        Text(
-            text = value,
-            fontSize = 12.sp,
-            fontFamily = FontFamily.Monospace,
-            fontWeight = if (boldValue) FontWeight.Bold else FontWeight.Normal,
-            color = TextPrimary
+            text = status.badgeLabel,
+            style = MaterialTheme.typography.labelSmall,
+            color = fg,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
         )
     }
 }
 
+/**
+ * Pratinjau kertas monospace dari baris yang sama persis dengan cetakan.
+ * Ukuran font di sini pengecualian token teks: ini gambar kertas, bukan UI.
+ */
 @Composable
-private fun DashedDivider() {
-    Text(
-        text = "- - - - - - - - - - - - - - - - - - - - - - - - -",
-        color = Color(0xFFCBD5E1),
-        fontSize = 11.sp,
-        fontFamily = FontFamily.Monospace,
-        maxLines = 1,
-        textAlign = TextAlign.Center,
+private fun ReceiptPaperPreview(data: ReceiptData, columns: Int) {
+    val lines = remember(data, columns) { ReceiptLines.build(data, columns) }
+    val logoBitmap = remember(data.storeLogoPath) {
+        data.storeLogoPath?.let { path ->
+            try {
+                val file = File(path)
+                if (file.exists()) BitmapFactory.decodeFile(file.absolutePath) else null
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+    val baseFontSize = if (columns >= 48) 10.sp else 13.sp
+    val statusColor = when (data.receiptStatus) {
+        ReceiptStatus.LUNAS -> SuccessGreen
+        ReceiptStatus.MENUNGGU -> OnAccentOrangeLight
+        ReceiptStatus.KEDALUWARSA -> ErrorRed
+    }
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = CardSurface,
+        border = BorderStroke(1.dp, BorderColor),
         modifier = Modifier.fillMaxWidth()
-    )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            if (logoBitmap != null) {
+                Image(
+                    bitmap = logoBitmap.asImageBitmap(),
+                    contentDescription = "Logo toko",
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+            lines.forEach { line ->
+                val isStamp = line.text.startsWith("***")
+                val isDivider = line.text.isNotEmpty() &&
+                    line.text.all { ch -> ch == '=' || ch == '-' }
+                Text(
+                    text = line.text.ifEmpty { " " },
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = if (line.doubleSize) baseFontSize * 1.6f else baseFontSize,
+                    fontWeight = if (line.bold) FontWeight.Bold else FontWeight.Normal,
+                    color = when {
+                        isStamp -> statusColor
+                        isDivider -> TextSecondary
+                        else -> TextPrimary
+                    },
+                    textAlign = when (line.align) {
+                        ReceiptAlign.LEFT -> TextAlign.Start
+                        ReceiptAlign.CENTER -> TextAlign.Center
+                        ReceiptAlign.RIGHT -> TextAlign.End
+                    },
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (isDivider) Modifier.clearAndSetSemantics { } else Modifier
+                        )
+                )
+            }
+        }
+    }
 }
