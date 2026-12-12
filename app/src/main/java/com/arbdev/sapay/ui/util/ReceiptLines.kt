@@ -80,8 +80,8 @@ object ReceiptLines {
         lines += divider("-", columns)
 
         lines += row("Biaya Paket", FormatUtil.formatRupiah(data.packageAmount), columns)
-        if (data.channelFee > 0) {
-            lines += row("Biaya Saluran", FormatUtil.formatRupiah(data.channelFee), columns)
+        if (data.channelFeeKnown) {
+            lines += row(data.methodFeeLabel, FormatUtil.formatRupiah(data.channelFee), columns)
         }
         lines += row(
             "Total Tagihan Starlite",
@@ -90,7 +90,7 @@ object ReceiptLines {
             boldValue = true
         )
         if (data.customAdminFee > 0) {
-            lines += row("Biaya Admin", FormatUtil.formatRupiah(data.customAdminFee), columns)
+            lines += row("Biaya Admin Toko", FormatUtil.formatRupiah(data.customAdminFee), columns)
         }
 
         lines += divider("-", columns)

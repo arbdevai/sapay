@@ -36,8 +36,8 @@ enum class ReceiptStatus {
 
 @Serializable
 data class ReceiptData(
-    val storeName: String = "SaPay / Starlite Outlet",
-    val storeAddress: String = "Layanan Pembayaran Resmi",
+    val storeName: String = "SaPay",
+    val storeAddress: String = "Layanan Pembayaran WiFi Starlite",
     val storePhone: String = "-",
     val storeLogoPath: String? = null,
     val trxCode: String = "",
@@ -49,6 +49,8 @@ data class ReceiptData(
     val billingPeriodLabel: String = "Periode",
     val packageAmount: Double = 0.0,
     val channelFee: Double = 0.0,
+    /** False bila fee metode tidak diketahui (struk riwayat): baris fee disembunyikan. */
+    val channelFeeKnown: Boolean = true,
     val customAdminFee: Double = 2500.0,
     val totalAmount: Double = 0.0,
     val paymentMethod: String = "",
@@ -67,11 +69,18 @@ data class ReceiptData(
 
     val grandTotal: Double
         get() = starliteTotal + customAdminFee
+
+    /** Label fee sesuai metode terpilih, mis. "Biaya Admin QRIS". */
+    val methodFeeLabel: String
+        get() {
+            val method = paymentMethod.trim().replace('_', ' ').replace(Regex("\\s+"), " ")
+            return if (method.isBlank()) "Biaya Admin Metode" else "Biaya Admin $method"
+        }
 }
 
 data class StoreConfig(
-    val storeName: String = "SaPay / Starlite Outlet",
-    val storeAddress: String = "Layanan Pembayaran Resmi",
+    val storeName: String = "SaPay",
+    val storeAddress: String = "Layanan Pembayaran WiFi Starlite",
     val storePhone: String = "-",
     val storeFooter: String = "Terima kasih atas pembayaran Anda. Simpan struk ini sebagai bukti pembayaran yang sah.",
     val customAdminFee: Double = 2500.0,

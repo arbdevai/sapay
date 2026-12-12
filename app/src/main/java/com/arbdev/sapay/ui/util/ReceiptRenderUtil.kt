@@ -58,12 +58,12 @@ object ReceiptRenderUtil {
         }
         sb.append("------------------------------\n")
         sb.append("*Biaya Paket*  : ${formatCurrency(data.packageAmount)}\n")
-        if (data.channelFee > 0) {
-            sb.append("*Biaya Saluran* : ${formatCurrency(data.channelFee)}\n")
+        if (data.channelFeeKnown) {
+            sb.append("*${data.methodFeeLabel}* : ${formatCurrency(data.channelFee)}\n")
         }
         sb.append("*Total Tagihan Starlite* : *${formatCurrency(data.starliteTotal)}*\n")
         if (data.customAdminFee > 0) {
-            sb.append("*Biaya Admin*   : ${formatCurrency(data.customAdminFee)} _(di luar tagihan Starlite)_\n")
+            sb.append("*Biaya Admin Toko* : ${formatCurrency(data.customAdminFee)} _(di luar tagihan Starlite)_\n")
         }
         sb.append("------------------------------\n")
         sb.append("*TOTAL DIBAYAR*  : *${formatCurrency(data.grandTotal)}*\n")
@@ -259,14 +259,14 @@ object ReceiptRenderUtil {
         }
         divider()
         row("Biaya Paket", formatCurrency(data.packageAmount))
-        if (data.channelFee > 0) row("Biaya Saluran", formatCurrency(data.channelFee))
+        if (data.channelFeeKnown) row(data.methodFeeLabel, formatCurrency(data.channelFee))
         row(
             "Total Tagihan Starlite",
             formatCurrency(data.starliteTotal),
             boldLabel = true,
             boldValue = true
         )
-        if (data.customAdminFee > 0) row("Biaya Admin", formatCurrency(data.customAdminFee))
+        if (data.customAdminFee > 0) row("Biaya Admin Toko", formatCurrency(data.customAdminFee))
         divider()
 
         // Total: label kecil kiri, nominal besar kanan, satu baris.

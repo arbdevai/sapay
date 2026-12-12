@@ -478,7 +478,7 @@ fun AccountScreen(
         item {
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Pengaturan Struk & Printer (kasir loket, tidak butuh login)
+            // Pengaturan Struk & Printer (toko, tidak butuh login)
             Card(
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = CardSurface),
@@ -823,6 +823,7 @@ fun AccountScreen(
                 billingPeriodLabel = "Jatuh Tempo",
                 packageAmount = amount,
                 channelFee = 0.0,
+                channelFeeKnown = false,
                 customAdminFee = storeConfig.customAdminFee,
                 totalAmount = amount + storeConfig.customAdminFee,
                 paymentMethod = settledTx?.methodLabel ?: "",
@@ -1172,7 +1173,7 @@ fun WebHistoryItemCard(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Cetak Nota / Struk Kasir",
+                        text = "Cetak Nota / Struk Toko",
                         fontWeight = FontWeight.SemiBold,
                         color = PrimaryBlue
                     )

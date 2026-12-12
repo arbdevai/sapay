@@ -88,7 +88,7 @@ val defaultPromoBanners = listOf(
     BannerItem(
         id = "default-4",
         name = "SaPay - Bayar Sat-Set",
-        description = "Cek Tagihan & Cetak Struk Kasir Bluetooth",
+        description = "Cek Tagihan & Cetak Struk Toko Bluetooth",
         url = "https://starliteindonesia.com/how-to-pay",
         imageMobile = "https://codify.obs.ap-southeast-4.myhuaweicloud.com/IJE-FTTH_09122024/devel/assets/banner-1747363423443-0112-Mobile_hero_banner_(1).webp",
         status = "publish"

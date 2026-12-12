@@ -291,12 +291,12 @@ fun ReceiptSettingsDialog(
                 SettingsTextField(
                     value = adminFeeText,
                     onValueChange = { adminFeeText = it.filter { ch -> ch.isDigit() } },
-                    label = "Biaya admin default (Rp)",
+                    label = "Biaya admin toko default (Rp)",
                     keyboardType = KeyboardType.Number,
                     prefix = "Rp "
                 )
                 Text(
-                    text = "Biaya admin ditambahkan di struk, di luar tagihan Starlite. Isi 0 bila tidak dipakai.",
+                    text = "Biaya admin toko ditambahkan di struk, di luar tagihan Starlite. Isi 0 bila tidak dipakai.",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary,
                     modifier = Modifier.padding(top = 4.dp)

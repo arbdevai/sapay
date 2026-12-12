@@ -290,7 +290,7 @@ fun PaymentDetailScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Cetak Nota / Struk Kasir",
+                                text = "Cetak Nota / Struk Toko",
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
                             )
@@ -407,7 +407,7 @@ fun PaymentDetailScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // Tombol Pratinjau Nota untuk Kasir
+                    // Tombol Pratinjau Nota untuk Toko
                     OutlinedButton(
                         onClick = { showReceiptModal = true },
                         shape = RoundedCornerShape(12.dp),
@@ -423,7 +423,7 @@ fun PaymentDetailScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Pratinjau & Cetak Nota Kasir",
+                            text = "Pratinjau & Cetak Nota Toko",
                             fontWeight = FontWeight.SemiBold,
                             color = PrimaryBlue
                         )

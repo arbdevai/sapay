@@ -105,8 +105,8 @@ class AppPreferences(private val context: Context) {
 
     val storeConfig: Flow<StoreConfig> = context.dataStore.data.map { preferences ->
         StoreConfig(
-            storeName = preferences[KEY_STORE_NAME] ?: "SaPay / Starlite Outlet",
-            storeAddress = preferences[KEY_STORE_ADDRESS] ?: "Layanan Pembayaran Resmi",
+            storeName = preferences[KEY_STORE_NAME] ?: "SaPay",
+            storeAddress = preferences[KEY_STORE_ADDRESS] ?: "Layanan Pembayaran WiFi Starlite",
             storePhone = preferences[KEY_STORE_PHONE] ?: "-",
             storeFooter = preferences[KEY_STORE_FOOTER] ?: "Terima kasih atas pembayaran Anda. Simpan struk ini sebagai bukti pembayaran yang sah.",
             customAdminFee = preferences[KEY_STORE_ADMIN_FEE] ?: 2500.0,

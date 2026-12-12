@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -202,7 +203,7 @@ fun ReceiptPreviewModal(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Admin loket, bisa diedit inline
+                // Biaya admin toko, bisa diedit inline
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = CardSurface,
@@ -216,7 +217,7 @@ fun ReceiptPreviewModal(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Biaya Admin",
+                                    text = "Biaya Admin Toko",
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.SemiBold,
                                     color = TextPrimary
@@ -242,7 +243,7 @@ fun ReceiptPreviewModal(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Edit,
-                                    contentDescription = "Ubah biaya admin",
+                                    contentDescription = "Ubah biaya admin toko",
                                     tint = PrimaryBlue,
                                     modifier = Modifier.size(22.dp)
                                 )
@@ -264,7 +265,7 @@ fun ReceiptPreviewModal(
                                     },
                                     label = {
                                         Text(
-                                            "Biaya admin",
+                                            "Biaya admin toko",
                                             style = MaterialTheme.typography.bodyMedium
                                         )
                                     },
@@ -715,8 +716,8 @@ private fun ReceiptPaperPreview(data: ReceiptData) {
             PaperDivider()
 
             PaperRow("Biaya Paket", FormatUtil.formatRupiah(data.packageAmount))
-            if (data.channelFee > 0) {
-                PaperRow("Biaya Saluran", FormatUtil.formatRupiah(data.channelFee))
+            if (data.channelFeeKnown) {
+                PaperRow(data.methodFeeLabel, FormatUtil.formatRupiah(data.channelFee))
             }
             PaperRow(
                 "Total Tagihan Starlite",
@@ -725,7 +726,7 @@ private fun ReceiptPaperPreview(data: ReceiptData) {
                 boldValue = true
             )
             if (data.customAdminFee > 0) {
-                PaperRow("Biaya Admin", FormatUtil.formatRupiah(data.customAdminFee))
+                PaperRow("Biaya Admin Toko", FormatUtil.formatRupiah(data.customAdminFee))
             }
 
             PaperDivider()
@@ -766,13 +767,24 @@ private fun ReceiptPaperPreview(data: ReceiptData) {
 
 @Composable
 private fun PaperDivider() {
-    HorizontalDivider(
-        color = BorderColor,
-        thickness = 1.dp,
+    // Garis putus tipis seperti struk kertas.
+    Canvas(
         modifier = Modifier
+            .fillMaxWidth()
             .padding(vertical = 10.dp)
+            .height(1.dp)
             .clearAndSetSemantics { }
-    )
+    ) {
+        drawLine(
+            color = BorderColor,
+            start = androidx.compose.ui.geometry.Offset(0f, 0f),
+            end = androidx.compose.ui.geometry.Offset(size.width, 0f),
+            strokeWidth = 1.dp.toPx(),
+            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
+                floatArrayOf(6.dp.toPx(), 4.dp.toPx()), 0f
+            )
+        )
+    }
 }
 
 @Composable
