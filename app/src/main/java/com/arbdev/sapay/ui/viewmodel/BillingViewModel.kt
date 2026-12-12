@@ -6,6 +6,10 @@ import com.arbdev.sapay.data.model.*
 import com.arbdev.sapay.data.preferences.AppPreferences
 import com.arbdev.sapay.data.preferences.PendingPaymentLocal
 import com.arbdev.sapay.data.repository.BillingRepository
+import com.arbdev.sapay.ui.util.PaymentTimeUtil
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.delay
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,12 +39,77 @@ data class BillingUiState(
     val pendingLocal: PendingPaymentLocal? = null,
     val isLoadingTransaction: Boolean = false
 ) {
+    /** Batas waktu server (milis), dari transaksi berjalan atau simpanan lokal. */
+    val paymentExpiryMillis: Long?
+        get() {
+            val fromServer = PaymentTimeUtil.parseToMillis(currentPayment?.expiryRaw)
+            if (fromServer != null) return fromServer
+            val local = pendingLocal
+            if (local != null && local.expiresAtMillis > 0L &&
+                (currentPayment == null || currentPayment.trxCode == local.trxCode)
+            ) return local.expiresAtMillis
+            return null
+        }
+
+    /** Waktu transaksi dibuat menurut server (milis), bila dikirim. */
+    val paymentCreatedMillis: Long?
+        get() {
+            val fromServer = PaymentTimeUtil.parseToMillis(currentPayment?.createdRaw)
+            if (fromServer != null) return fromServer
+            val local = pendingLocal
+            if (local != null && local.createdAtMillis > 0L &&
+                (currentPayment == null || currentPayment.trxCode == local.trxCode)
+            ) return local.createdAtMillis
+            return null
+        }
+
+    /** Sudah lewat batas waktu server, tetapi status server belum lunas. */
+    val isLocallyExpired: Boolean
+        get() {
+            if (isPaymentSuccess || isSettledStatus(currentPayment?.paymentStatus)) return false
+            val expiry = paymentExpiryMillis ?: return false
+            return expiry <= System.currentTimeMillis()
+        }
+
     val hasPendingPayment: Boolean
-        get() = !isPaymentSuccess && (
-            (currentPayment != null && !currentPayment.trxCode.isNullOrBlank() &&
-                !isSettledStatus(currentPayment.paymentStatus) && !isExpiredStatus(currentPayment.paymentStatus)) ||
-                pendingLocal != null
-            )
+        get() {
+            if (isPaymentSuccess) return false
+            if (isSettledStatus(currentPayment?.paymentStatus)) return false
+            if (isExpiredStatus(currentPayment?.paymentStatus)) return false
+            if (isLocallyExpired) return false
+            val hasCurrent = currentPayment != null && !currentPayment.trxCode.isNullOrBlank()
+            return hasCurrent || pendingLocal != null
+        }
+
+    /**
+     * Apakah pembayaran pending yang ada memblokir pembuatan pembayaran baru
+     * untuk [customer]. Pending pelanggan lain tidak memblokir. Bila identitas
+     * pending tidak bisa dipastikan, pilih aman: blokir.
+     */
+    fun pendingBlocksCustomer(customer: CustomerInfo?): Boolean {
+        if (!hasPendingPayment || customer == null) return false
+        val pendingIds = listOfNotNull(
+            currentPayment?.customerIdString,
+            pendingLocal?.customerId?.ifBlank { null },
+            pendingLocal?.customerQuery?.ifBlank { null }
+        ).map { normalizeIdentity(it) }.filter { it.isNotBlank() }.toSet()
+        if (pendingIds.isEmpty()) return true
+        val customerIds = listOfNotNull(
+            customer.id, customer.customerId, customer.phoneNumber
+        ).map { normalizeIdentity(it) }.filter { it.isNotBlank() }.toSet()
+        if (customerIds.isEmpty()) return true
+        return pendingIds.intersect(customerIds).isNotEmpty()
+    }
+}
+
+/** Samakan bentuk ID/nomor: buang pemisah, nomor HP +62/62 menjadi 0. */
+fun normalizeIdentity(raw: String): String {
+    var value = raw.trim().lowercase().replace(Regex("[\\s\\-().]"), "")
+    if (value.startsWith("+62")) value = "0" + value.drop(3)
+    else if (value.startsWith("62") && value.length >= 11 && value.all { it.isDigit() }) {
+        value = "0" + value.drop(2)
+    }
+    return value
 }
 
 fun isSettledStatus(status: String?): Boolean =
@@ -59,8 +128,12 @@ class BillingViewModel(
     private val _uiState = MutableStateFlow(BillingUiState())
     val uiState: StateFlow<BillingUiState> = _uiState.asStateFlow()
 
+    /** Anti double-tap/race: satu request buat pembayaran dalam satu waktu. */
+    private val processPaymentInFlight = AtomicBoolean(false)
+
     init {
         observePendingPayment()
+        watchPaymentExpiry()
         loadSavedCustomer()
         observeStoreConfig()
         loadBanners()
@@ -81,6 +154,11 @@ class BillingViewModel(
             preferences.clearPendingPayment()
             return
         }
+        val expiryMillis = PaymentTimeUtil.parseToMillis(payment.expiryRaw)
+        if (expiryMillis != null && expiryMillis <= System.currentTimeMillis()) {
+            preferences.clearPendingPayment()
+            return
+        }
         val customer = _uiState.value.customerInfo
         preferences.savePendingPayment(
             PendingPaymentLocal(
@@ -92,9 +170,62 @@ class BillingViewModel(
                     ?: _uiState.value.queryInput.trim(),
                 customerId = payment.customerIdString ?: customer?.id
                     ?: _uiState.value.pendingLocal?.customerId ?: "",
-                savedAtMillis = System.currentTimeMillis()
+                savedAtMillis = System.currentTimeMillis(),
+                expiresAtMillis = expiryMillis ?: _uiState.value.pendingLocal
+                    ?.takeIf { it.trxCode == trx }?.expiresAtMillis ?: 0L,
+                createdAtMillis = PaymentTimeUtil.parseToMillis(payment.createdRaw)
+                    ?: _uiState.value.pendingLocal
+                        ?.takeIf { it.trxCode == trx }?.createdAtMillis ?: 0L
             )
         )
+    }
+
+    /** Status lunas server menang; lewat batas waktu lokal ditandai kedaluwarsa. */
+    private fun normalizePayment(payment: CurrentPaymentResult): CurrentPaymentResult {
+        if (isSettledStatus(payment.paymentStatus)) return payment
+        val expiry = PaymentTimeUtil.parseToMillis(payment.expiryRaw)
+        return if (expiry != null && expiry <= System.currentTimeMillis() &&
+            !isExpiredStatus(payment.paymentStatus)
+        ) payment.copy(paymentStatus = "expired") else payment
+    }
+
+    /**
+     * Pantau batas waktu: lewat expiry, pending lokal dibersihkan (badge hilang,
+     * guard anti-double terlepas) dan transaksi ditandai KEDALUWARSA agar tombol
+     * Buat Pembayaran Baru muncul. Lunas dari server tidak pernah ditimpa.
+     */
+    private fun watchPaymentExpiry() {
+        viewModelScope.launch {
+            while (true) {
+                expirePendingIfNeeded()
+                delay(30_000L)
+            }
+        }
+    }
+
+    private suspend fun expirePendingIfNeeded() {
+        val state = _uiState.value
+        if (state.isPaymentSuccess || isSettledStatus(state.currentPayment?.paymentStatus)) return
+        if (!state.isLocallyExpired) return
+        val pending = state.pendingLocal
+        val expiredPayment = when {
+            state.currentPayment != null ->
+                state.currentPayment.copy(paymentStatus = "expired")
+            pending != null -> CurrentPaymentResult(
+                trxCode = pending.trxCode,
+                paymentMethod = pending.paymentMethod,
+                paymentStatus = "expired",
+                grandTotal = pending.amount,
+                customerIdRaw = pending.customerId.ifBlank { null }?.let { JsonPrimitive(it) },
+                expiresAt = pending.expiresAtMillis.takeIf { it > 0L }
+                    ?.let { JsonPrimitive(it.toString()) },
+                createdAt = pending.createdAtMillis.takeIf { it > 0L }
+                    ?.let { JsonPrimitive(it.toString()) }
+            )
+            else -> null
+        }
+        preferences.clearPendingPayment()
+        _uiState.value = _uiState.value.copy(currentPayment = expiredPayment)
     }
 
     /** Ambil transaksi aktif dari server (kode yang sama, bukan transaksi baru). */
@@ -112,7 +243,8 @@ class BillingViewModel(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoadingTransaction = true)
             repository.getCurrentPayment(customerId).fold(
-                onSuccess = { payment ->
+                onSuccess = { rawPayment ->
+                    val payment = normalizePayment(rawPayment)
                     _uiState.value = _uiState.value.copy(
                         isLoadingTransaction = false,
                         currentPayment = payment,
@@ -258,7 +390,8 @@ class BillingViewModel(
 
     private fun refreshTransactionFor(customerId: String) {
         viewModelScope.launch {
-            repository.getCurrentPayment(customerId).onSuccess { payment ->
+            repository.getCurrentPayment(customerId).onSuccess { rawPayment ->
+                val payment = normalizePayment(rawPayment)
                 if (!payment.trxCode.isNullOrBlank()) {
                     _uiState.value = _uiState.value.copy(
                         currentPayment = payment,
@@ -340,57 +473,78 @@ class BillingViewModel(
 
     fun processPayment(onReadyToPay: () -> Unit) {
         val customer = _uiState.value.customerInfo ?: return
+
+        // Anti-double: pembayaran sebelumnya untuk pelanggan yang sama masih
+        // aktif -> jangan buat transaksi baru, arahkan ke kode yang berjalan.
+        if (_uiState.value.pendingBlocksCustomer(customer)) {
+            _uiState.value = _uiState.value.copy(
+                statusMessage = "Pembayaran sebelumnya masih aktif, selesaikan atau tunggu kedaluwarsa."
+            )
+            onReadyToPay()
+            return
+        }
+
         val channel = _uiState.value.selectedChannel ?: return
         val packageId = _uiState.value.selectedPackage?.id
             ?: customer.regionalPackage?.id
             ?: customer.activeRegionalPackage?.id
 
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
-            val result = repository.createPayment(
-                customerId = customer.id ?: "",
-                regionalPackageId = packageId,
-                channelId = channel.id
-            )
+        // Anti double-tap/race: klik berulang tidak melahirkan request kedua.
+        if (!processPaymentInFlight.compareAndSet(false, true)) return
 
-            result.fold(
-                onSuccess = { response ->
-                    if (response.message == "Tagihan sudah lunas.") {
-                        preferences.clearPendingPayment()
+        viewModelScope.launch {
+            try {
+                // Lewat batas waktu: bersihkan pending lama, guard terlepas.
+                expirePendingIfNeeded()
+                _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
+                val result = repository.createPayment(
+                    customerId = customer.id ?: "",
+                    regionalPackageId = packageId,
+                    channelId = channel.id
+                )
+
+                result.fold(
+                    onSuccess = { response ->
+                        if (response.message == "Tagihan sudah lunas.") {
+                            preferences.clearPendingPayment()
+                            _uiState.value = _uiState.value.copy(
+                                isLoading = false,
+                                isPaymentSuccess = true,
+                                statusMessage = "Tagihan sudah lunas."
+                            )
+                        } else {
+                            // Fetch active payment transaction
+                            val currResult = repository.getCurrentPayment(customer.id ?: "")
+                            currResult.fold(
+                                onSuccess = { rawPayment ->
+                                    val paymentData = normalizePayment(rawPayment)
+                                    _uiState.value = _uiState.value.copy(
+                                        isLoading = false,
+                                        currentPayment = paymentData,
+                                        isPaymentSuccess = false
+                                    )
+                                    persistPending(paymentData)
+                                    onReadyToPay()
+                                },
+                                onFailure = { error ->
+                                    _uiState.value = _uiState.value.copy(
+                                        isLoading = false,
+                                        errorMessage = error.message ?: "Gagal memuat rincian transaksi"
+                                    )
+                                }
+                            )
+                        }
+                    },
+                    onFailure = { error ->
                         _uiState.value = _uiState.value.copy(
                             isLoading = false,
-                            isPaymentSuccess = true,
-                            statusMessage = "Tagihan sudah lunas."
-                        )
-                    } else {
-                        // Fetch active payment transaction
-                        val currResult = repository.getCurrentPayment(customer.id ?: "")
-                        currResult.fold(
-                            onSuccess = { paymentData ->
-                                _uiState.value = _uiState.value.copy(
-                                    isLoading = false,
-                                    currentPayment = paymentData,
-                                    isPaymentSuccess = false
-                                )
-                                persistPending(paymentData)
-                                onReadyToPay()
-                            },
-                            onFailure = { error ->
-                                _uiState.value = _uiState.value.copy(
-                                    isLoading = false,
-                                    errorMessage = error.message ?: "Gagal memuat rincian transaksi"
-                                )
-                            }
+                            errorMessage = error.message ?: "Gagal memproses metode pembayaran"
                         )
                     }
-                },
-                onFailure = { error ->
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        errorMessage = error.message ?: "Gagal memproses metode pembayaran"
-                    )
-                }
-            )
+                )
+            } finally {
+                processPaymentInFlight.set(false)
+            }
         }
     }
 
@@ -437,6 +591,11 @@ class BillingViewModel(
                 }
             }
 
+            val serverExpired = !settled &&
+                (isExpiredStatus(statusResult.getOrNull()?.paymentStatus) ||
+                    isExpiredStatus(_uiState.value.currentPayment?.paymentStatus) ||
+                    _uiState.value.isLocallyExpired)
+
             if (settled) {
                 preferences.clearPendingPayment()
                 _uiState.value = _uiState.value.copy(
@@ -444,6 +603,14 @@ class BillingViewModel(
                     isPaymentSuccess = true,
                     currentPayment = _uiState.value.currentPayment?.copy(paymentStatus = "settle"),
                     statusMessage = "Pembayaran Berhasil! Tagihan Anda telah lunas."
+                )
+            } else if (serverExpired) {
+                preferences.clearPendingPayment()
+                _uiState.value = _uiState.value.copy(
+                    isCheckingStatus = false,
+                    currentPayment = _uiState.value.currentPayment
+                        ?.copy(paymentStatus = "expired"),
+                    statusMessage = "Kode pembayaran sudah kedaluwarsa. Silakan buat pembayaran baru."
                 )
             } else {
                 val errMsg = statusResult.exceptionOrNull()?.message

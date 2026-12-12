@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import com.arbdev.sapay.data.model.ReceiptData
 import com.arbdev.sapay.data.model.StoreConfig
 import com.arbdev.sapay.ui.components.NotificationType
+import com.arbdev.sapay.ui.components.PaymentExpiryInfo
 import com.arbdev.sapay.ui.components.PaymentSteps
 import com.arbdev.sapay.ui.components.ReceiptPreviewModal
 import com.arbdev.sapay.ui.theme.*
@@ -125,7 +126,8 @@ fun PaymentDetailScreen(
             val settledNow = state.isPaymentSuccess ||
                 com.arbdev.sapay.ui.viewmodel.isSettledStatus(payment.paymentStatus)
             val expiredNow = !settledNow &&
-                com.arbdev.sapay.ui.viewmodel.isExpiredStatus(payment.paymentStatus)
+                (com.arbdev.sapay.ui.viewmodel.isExpiredStatus(payment.paymentStatus) ||
+                    state.isLocallyExpired)
             Card(
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = CardSurface),
@@ -187,6 +189,14 @@ fun PaymentDetailScreen(
                             text = "Kode Transaksi: ${payment.trxCode}",
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary
+                        )
+                    }
+                    if (!settledNow) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        PaymentExpiryInfo(
+                            expiryMillis = state.paymentExpiryMillis,
+                            createdMillis = state.paymentCreatedMillis,
+                            paymentMethod = payment.paymentMethod
                         )
                     }
                 }

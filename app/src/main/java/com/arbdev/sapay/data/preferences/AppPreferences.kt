@@ -37,6 +37,8 @@ class AppPreferences(private val context: Context) {
         val KEY_PENDING_CUSTOMER_QUERY = stringPreferencesKey("pending_customer_query")
         val KEY_PENDING_CUSTOMER_ID = stringPreferencesKey("pending_customer_id")
         val KEY_PENDING_TIME = longPreferencesKey("pending_time")
+        val KEY_PENDING_EXPIRY = longPreferencesKey("pending_expiry_millis")
+        val KEY_PENDING_CREATED = longPreferencesKey("pending_created_millis")
 
         // Preferensi Printer Bluetooth
         val KEY_PRINTER_MAC = stringPreferencesKey("printer_mac")
@@ -67,7 +69,9 @@ class AppPreferences(private val context: Context) {
             amount = preferences[KEY_PENDING_AMOUNT] ?: 0.0,
             customerQuery = preferences[KEY_PENDING_CUSTOMER_QUERY] ?: "",
             customerId = preferences[KEY_PENDING_CUSTOMER_ID] ?: "",
-            savedAtMillis = preferences[KEY_PENDING_TIME] ?: 0L
+            savedAtMillis = preferences[KEY_PENDING_TIME] ?: 0L,
+            expiresAtMillis = preferences[KEY_PENDING_EXPIRY] ?: 0L,
+            createdAtMillis = preferences[KEY_PENDING_CREATED] ?: 0L
         )
     }
 
@@ -79,6 +83,8 @@ class AppPreferences(private val context: Context) {
             preferences[KEY_PENDING_CUSTOMER_QUERY] = pending.customerQuery
             preferences[KEY_PENDING_CUSTOMER_ID] = pending.customerId
             preferences[KEY_PENDING_TIME] = pending.savedAtMillis
+            preferences[KEY_PENDING_EXPIRY] = pending.expiresAtMillis
+            preferences[KEY_PENDING_CREATED] = pending.createdAtMillis
         }
     }
 
@@ -90,6 +96,8 @@ class AppPreferences(private val context: Context) {
             preferences.remove(KEY_PENDING_CUSTOMER_QUERY)
             preferences.remove(KEY_PENDING_CUSTOMER_ID)
             preferences.remove(KEY_PENDING_TIME)
+            preferences.remove(KEY_PENDING_EXPIRY)
+            preferences.remove(KEY_PENDING_CREATED)
         }
     }
 
@@ -162,5 +170,7 @@ data class PendingPaymentLocal(
     val amount: Double,
     val customerQuery: String,
     val customerId: String,
-    val savedAtMillis: Long
+    val savedAtMillis: Long,
+    val expiresAtMillis: Long = 0L,
+    val createdAtMillis: Long = 0L
 )

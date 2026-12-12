@@ -29,6 +29,7 @@ import androidx.compose.ui.window.Dialog
 import com.arbdev.sapay.data.model.CustomerInfo
 import com.arbdev.sapay.data.model.RegionalPackage
 import com.arbdev.sapay.ui.components.BannerCarousel
+import com.arbdev.sapay.ui.components.PaymentExpiryInfo
 import com.arbdev.sapay.ui.components.PaymentSteps
 import com.arbdev.sapay.ui.theme.*
 import com.arbdev.sapay.ui.util.FormatUtil
@@ -141,6 +142,12 @@ fun QuickBillScreen(
                         text = "${FormatUtil.formatRupiah(pendingAmount)} · $pendingMethod",
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    PaymentExpiryInfo(
+                        expiryMillis = state.paymentExpiryMillis,
+                        createdMillis = state.paymentCreatedMillis,
+                        paymentMethod = pendingMethod
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Button(
@@ -424,7 +431,7 @@ fun QuickBillScreen(
                 onConfirmCheckboxChanged = onConfirmCheckboxChanged,
                 onSelectPackage = onSelectPackage,
                 onProceedToPayment = onProceedToPayment,
-                hasActivePayment = state.hasPendingPayment,
+                hasActivePayment = state.pendingBlocksCustomer(state.customerInfo),
                 onViewCurrentPayment = onViewCurrentPayment
             )
         }
@@ -618,11 +625,11 @@ fun ConfirmationDataCard(
             Spacer(modifier = Modifier.height(16.dp))
 
             Button(
-                onClick = onProceedToPayment,
-                enabled = isDataConfirmed && !isLoading,
+                onClick = if (hasActivePayment) onViewCurrentPayment else onProceedToPayment,
+                enabled = if (hasActivePayment) !isLoading else isDataConfirmed && !isLoading,
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isDataConfirmed) AccentOrange else Color.Gray
+                    containerColor = if (hasActivePayment || isDataConfirmed) AccentOrange else Color.Gray
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -636,7 +643,7 @@ fun ConfirmationDataCard(
                     )
                 } else {
                     Text(
-                        text = "Lanjutkan ke Pembayaran",
+                        text = if (hasActivePayment) "Lanjut Bayar" else "Lanjutkan ke Pembayaran",
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleLarge
                     )
@@ -644,20 +651,12 @@ fun ConfirmationDataCard(
             }
 
             if (hasActivePayment) {
-                Spacer(modifier = Modifier.height(10.dp))
-                OutlinedButton(
-                    onClick = onViewCurrentPayment,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.QrCode2,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Lanjut Bayar (kode yang sama)")
-                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Pembayaran sebelumnya masih aktif. Selesaikan kode yang sama atau tunggu kedaluwarsa untuk membuat pembayaran baru.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
+                )
             }
         }
     }

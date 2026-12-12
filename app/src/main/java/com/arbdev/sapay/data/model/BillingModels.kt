@@ -151,8 +151,44 @@ data class CurrentPaymentResult(
     @SerialName("payment_code") val paymentCode: String? = null,
     @SerialName("customer_id") val customerIdRaw: JsonElement? = null,
     @SerialName("va") val va: VaDetail? = null,
-    @SerialName("payment_payload") val paymentPayload: PaymentPayload? = null
+    @SerialName("payment_payload") val paymentPayload: PaymentPayload? = null,
+    // Batas waktu dari server/gateway. Nama field belum terkonfirmasi dari
+    // respons transaksi asli, jadi semua kandidat wajar dibaca; yang pertama
+    // terisi dipakai. JsonElement agar toleran string maupun angka epoch.
+    @SerialName("expires_at") val expiresAt: JsonElement? = null,
+    @SerialName("expiry_date") val expiryDate: JsonElement? = null,
+    @SerialName("expired_at") val expiredAt: JsonElement? = null,
+    @SerialName("payment_deadline") val paymentDeadline: JsonElement? = null,
+    @SerialName("deadline") val deadline: JsonElement? = null,
+    @SerialName("due_date") val dueDate: JsonElement? = null,
+    @SerialName("expiry_time") val expiryTime: JsonElement? = null,
+    @SerialName("expiration_date") val expirationDate: JsonElement? = null,
+    @SerialName("valid_until") val validUntil: JsonElement? = null,
+    @SerialName("expire_date") val expireDate: JsonElement? = null,
+    @SerialName("expiry_at") val expiryAt: JsonElement? = null,
+    @SerialName("payment_expiry") val paymentExpiry: JsonElement? = null,
+    @SerialName("created_at") val createdAt: JsonElement? = null,
+    @SerialName("created_date") val createdDate: JsonElement? = null,
+    @SerialName("transaction_date") val transactionDate: JsonElement? = null,
+    @SerialName("order_date") val orderDate: JsonElement? = null
 ) {
+    private fun rawText(element: JsonElement?): String? {
+        val primitive = element as? kotlinx.serialization.json.JsonPrimitive ?: return null
+        return primitive.content.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
+    }
+
+    /** Nilai mentah batas waktu pertama yang dikirim server, bila ada. */
+    val expiryRaw: String?
+        get() = listOf(
+            expiresAt, expiryDate, expiredAt, paymentDeadline, deadline, dueDate,
+            expiryTime, expirationDate, validUntil, expireDate, expiryAt, paymentExpiry
+        ).firstNotNullOfOrNull { rawText(it) }
+
+    /** Nilai mentah waktu transaksi dibuat pertama yang dikirim server, bila ada. */
+    val createdRaw: String?
+        get() = listOf(createdAt, createdDate, transactionDate, orderDate)
+            .firstNotNullOfOrNull { rawText(it) }
+
     val customerIdString: String?
         get() {
             val raw = customerIdRaw

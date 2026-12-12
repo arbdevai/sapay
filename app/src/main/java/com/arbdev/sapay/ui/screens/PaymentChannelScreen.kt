@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.arbdev.sapay.data.model.PaymentChannelGroup
 import com.arbdev.sapay.data.model.PaymentChannelItem
+import com.arbdev.sapay.ui.components.PaymentExpiryInfo
 import com.arbdev.sapay.ui.components.PaymentSteps
 import com.arbdev.sapay.ui.theme.*
 import com.arbdev.sapay.ui.util.FormatUtil
@@ -36,6 +37,7 @@ fun PaymentChannelScreen(
     onRetry: () -> Unit = {}
 ) {
     BackHandler(onBack = onBackClick)
+    val pendingBlocked = state.pendingBlocksCustomer(state.customerInfo)
     Scaffold(
         topBar = {
             TopAppBar(
@@ -61,7 +63,8 @@ fun PaymentChannelScreen(
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Button(
                         onClick = onConfirmPayment,
-                        enabled = state.selectedChannel != null && !state.isLoading,
+                        enabled = if (pendingBlocked) !state.isLoading
+                            else state.selectedChannel != null && !state.isLoading,
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = AccentOrange),
                         modifier = Modifier
@@ -80,10 +83,11 @@ fun PaymentChannelScreen(
                                 ?: state.customerInfo?.activeRegionalPackage?.price ?: 0.0
                             val total = base + (state.selectedChannel?.let { channelFeeAmount(it, base) } ?: 0.0)
                             Text(
-                                text = if (state.selectedChannel != null) {
-                                    "Lanjut Bayar · ${FormatUtil.formatRupiah(total)}"
-                                } else {
-                                    "Pilih Metode Pembayaran"
+                                text = when {
+                                    pendingBlocked -> "Lihat Transaksi Berjalan"
+                                    state.selectedChannel != null ->
+                                        "Lanjut Bayar · ${FormatUtil.formatRupiah(total)}"
+                                    else -> "Pilih Metode Pembayaran"
                                 },
                                 fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.labelLarge
@@ -192,6 +196,35 @@ fun PaymentChannelScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary
                         )
+                        if (pendingBlocked) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Card(
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = AccentOrangeLight),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    Text(
+                                        text = "Pembayaran sebelumnya masih aktif",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = TextPrimary
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "Pembayaran baru tidak bisa dibuat agar tidak terjadi pembayaran ganda. Selesaikan kode yang berjalan atau tunggu kedaluwarsa.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = TextSecondary
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    PaymentExpiryInfo(
+                                        expiryMillis = state.paymentExpiryMillis,
+                                        createdMillis = state.paymentCreatedMillis,
+                                        paymentMethod = state.currentPayment?.paymentMethod
+                                            ?: state.pendingLocal?.paymentMethod
+                                    )
+                                }
+                            }
+                        }
                         Spacer(modifier = Modifier.height(12.dp))
                     }
 

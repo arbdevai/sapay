@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.arbdev.sapay.ui.components.PaymentExpiryInfo
 import com.arbdev.sapay.ui.theme.*
 import com.arbdev.sapay.ui.util.FormatUtil
 import com.arbdev.sapay.ui.viewmodel.BillingUiState
@@ -47,7 +48,8 @@ fun TransactionScreen(
     val payment = state.currentPayment
     val pending = state.pendingLocal
     val settled = state.isPaymentSuccess || isSettledStatus(payment?.paymentStatus)
-    val expired = !settled && isExpiredStatus(payment?.paymentStatus)
+    val expired = !settled &&
+        (isExpiredStatus(payment?.paymentStatus) || state.isLocallyExpired)
     val hasPending = !settled && !expired &&
         ((payment != null && !payment.trxCode.isNullOrBlank()) || pending != null)
 
@@ -131,14 +133,16 @@ fun TransactionScreen(
                 }
             }
 
-            expired && payment != null -> {
+            expired && (payment != null || pending != null) -> {
                 StatusCard(
                     badge = "KEDALUWARSA",
                     badgeBg = ErrorRedLight,
                     badgeFg = ErrorRed,
-                    amount = payment.grandTotal ?: 0.0,
-                    method = payment.paymentMethod ?: "-",
-                    trxCode = payment.trxCode ?: "-"
+                    amount = payment?.grandTotal ?: pending?.amount ?: 0.0,
+                    method = payment?.paymentMethod ?: pending?.paymentMethod ?: "-",
+                    trxCode = payment?.trxCode ?: pending?.trxCode ?: "-",
+                    expiryMillis = state.paymentExpiryMillis,
+                    createdMillis = state.paymentCreatedMillis
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
@@ -165,7 +169,9 @@ fun TransactionScreen(
                     amount = payment?.grandTotal ?: pending?.amount ?: 0.0,
                     method = payment?.paymentMethod?.ifBlank { null } ?: pending?.paymentMethod?.ifBlank { null } ?: "-",
                     trxCode = payment?.trxCode ?: pending?.trxCode ?: "-",
-                    savedAtMillis = pending?.savedAtMillis ?: 0L
+                    savedAtMillis = pending?.savedAtMillis ?: 0L,
+                    expiryMillis = state.paymentExpiryMillis,
+                    createdMillis = state.paymentCreatedMillis
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Button(
@@ -221,7 +227,9 @@ private fun StatusCard(
     amount: Double,
     method: String,
     trxCode: String,
-    savedAtMillis: Long = 0L
+    savedAtMillis: Long = 0L,
+    expiryMillis: Long? = null,
+    createdMillis: Long? = null
 ) {
     Card(
         shape = RoundedCornerShape(16.dp),
@@ -248,10 +256,18 @@ private fun StatusCard(
             HorizontalDivider(color = BorderColor)
             DetailItem(label = "Metode", value = method)
             DetailItem(label = "Kode Transaksi", value = trxCode)
-            if (savedAtMillis > 0L) {
+            if (savedAtMillis > 0L && createdMillis == null) {
                 val formatted = SimpleDateFormat("dd MMM yyyy HH:mm", Locale("id", "ID"))
                     .format(Date(savedAtMillis))
                 DetailItem(label = "Dibuat", value = formatted)
+            }
+            if (badge != "LUNAS") {
+                Spacer(modifier = Modifier.height(8.dp))
+                PaymentExpiryInfo(
+                    expiryMillis = expiryMillis,
+                    createdMillis = createdMillis,
+                    paymentMethod = method
+                )
             }
         }
     }
