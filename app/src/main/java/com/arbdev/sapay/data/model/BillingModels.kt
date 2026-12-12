@@ -28,8 +28,15 @@ data class ReactiveCustomerResponse(
 data class InnerPackage(
     @SerialName("id") val id: String? = null,
     @SerialName("name") val name: String? = null,
+    @SerialName("package_name") val packageName: String? = null,
+    @SerialName("product_name") val productName: String? = null,
+    @SerialName("title") val title: String? = null,
     @SerialName("type") val type: String? = null
-)
+) {
+    val displayName: String?
+        get() = listOf(name, packageName, productName, title)
+            .firstOrNull { !it.isNullOrBlank() }
+}
 
 @Serializable
 data class RegionalPackage(
@@ -40,6 +47,9 @@ data class RegionalPackage(
     @SerialName("duration") val duration: Int? = null,
     @SerialName("description") val description: String? = null,
     @SerialName("package_id") val packageInfo: InnerPackage? = null,
+    @SerialName("package_name") val packageName: String? = null,
+    @SerialName("product_name") val productName: String? = null,
+    @SerialName("title") val title: String? = null,
     // JsonElement: server mengirim boolean, tapi toleran bila berubah jadi 0/1/"true".
     @SerialName("is_hide") val isHideRaw: JsonElement? = null,
     // Semantik discount belum terbukti (nominal/persen), jadi hanya dimodelkan,
@@ -54,7 +64,9 @@ data class RegionalPackage(
 
     /** Nama paket: level atas sering kosong, nama asli ada di package_id.name. */
     val displayName: String?
-        get() = name?.takeIf { it.isNotBlank() } ?: packageInfo?.name?.takeIf { it.isNotBlank() }
+        get() = listOf(name, packageName, productName, title)
+            .firstOrNull { !it.isNullOrBlank() }
+            ?: packageInfo?.displayName
 }
 
 @Serializable
@@ -70,8 +82,43 @@ data class CustomerInfo(
     @SerialName("active_package_expire_date") val activePackageExpireDate: String? = null,
     @SerialName("settlement_date") val settlementDate: String? = null,
     @SerialName("regional_package_id") val regionalPackage: RegionalPackage? = null,
-    @SerialName("active_regional_package_id") val activeRegionalPackage: RegionalPackage? = null
-)
+    @SerialName("active_regional_package_id") val activeRegionalPackage: RegionalPackage? = null,
+    // Kandidat nama paket tambahan (pembacaan saja, request tidak berubah).
+    // Profil terbukti memakai active_package_id objek/string; microsite
+    // diduga mengirim bentuk serupa sehingga nama paket tampil kosong.
+    @SerialName("active_package_id") val activePackageRaw: JsonElement? = null,
+    @SerialName("package_name") val packageName: String? = null,
+    @SerialName("product_name") val productName: String? = null,
+    @SerialName("internet_package") val internetPackageRaw: JsonElement? = null,
+    @SerialName("package") val packageRaw: JsonElement? = null
+) {
+    /** Nama paket dari kandidat mana pun yang dikirim server; null bila tidak ada. */
+    val packageDisplayName: String?
+        get() {
+            fun fromElement(element: JsonElement?): String? {
+                return when (element) {
+                    is kotlinx.serialization.json.JsonPrimitive ->
+                        element.content.takeIf { element.isString && it.isNotBlank() }
+                    is kotlinx.serialization.json.JsonObject -> {
+                        val direct = listOf("name", "package_name", "product_name", "title")
+                            .firstNotNullOfOrNull { key ->
+                                (element[key] as? kotlinx.serialization.json.JsonPrimitive)
+                                    ?.content?.takeIf { it.isNotBlank() }
+                            }
+                        direct ?: fromElement(element["package_id"])
+                    }
+                    else -> null
+                }
+            }
+            return regionalPackage?.displayName
+                ?: activeRegionalPackage?.displayName
+                ?: packageName?.takeIf { it.isNotBlank() }
+                ?: productName?.takeIf { it.isNotBlank() }
+                ?: fromElement(activePackageRaw)
+                ?: fromElement(internetPackageRaw)
+                ?: fromElement(packageRaw)
+        }
+}
 
 @Serializable
 data class MicrositeResponse(

@@ -281,7 +281,8 @@ fun MainScreen(
                                                 if (authState.isLoggedIn && authState.profile == null) {
                                                     authViewModel.loadProfileAndHistory()
                                                 }
-                                            }
+                                            },
+                                            isLoggedIn = authState.isLoggedIn
                                         )
                                     }
                                     BillingSubScreen.CHANNELS -> {

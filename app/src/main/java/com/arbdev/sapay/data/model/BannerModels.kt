@@ -38,6 +38,26 @@ data class BannerResponse(
         get() = data.ifEmpty { result }
 }
 
+/**
+ * Urutan tampil di beranda: promo 100RB paling depan, lalu Main Banner
+ * Super, sisanya urutan asli server (sort stabil). Deteksi dari nama dan
+ * deskripsi ternormalisasi, bukan id, agar tahan ganti id di server.
+ */
+fun List<BannerItem>.sortedForHome(): List<BannerItem> {
+    fun priority(banner: BannerItem): Int {
+        val compact = listOfNotNull(banner.name, banner.description)
+            .joinToString(" ")
+            .lowercase()
+            .filter { it.isLetterOrDigit() }
+        return when {
+            compact.contains("100rb") || compact.contains("100ribu") -> 0
+            compact.contains("mainbannersuper") -> 1
+            else -> 2
+        }
+    }
+    return sortedBy { priority(it) }
+}
+
 val defaultPromoBanners = listOf(
     BannerItem(
         id = "default-1",

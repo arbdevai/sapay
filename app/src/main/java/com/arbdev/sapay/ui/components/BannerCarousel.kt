@@ -12,8 +12,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,12 +24,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.SubcomposeAsyncImage
 import com.arbdev.sapay.data.model.BannerItem
-import com.arbdev.sapay.ui.theme.AccentOrange
+import com.arbdev.sapay.data.model.sortedForHome
 import com.arbdev.sapay.ui.theme.CardSurface
 import com.arbdev.sapay.ui.theme.PrimaryBlue
 import com.arbdev.sapay.ui.theme.PrimaryBlueDark
@@ -47,16 +43,18 @@ fun BannerCarousel(
 ) {
     if (banners.isEmpty()) return
 
+    // 100RB pertama, Main Banner Super kedua, sisanya urutan asli server.
+    val orderedBanners = remember(banners) { banners.sortedForHome() }
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val pagerState = rememberPagerState(pageCount = { banners.size })
+    val pagerState = rememberPagerState(pageCount = { orderedBanners.size })
 
     // Auto-scroll logic (setiap 4 detik)
     LaunchedEffect(pagerState.pageCount, pagerState.isScrollInProgress) {
-        if (banners.size > 1 && !pagerState.isScrollInProgress) {
+        if (orderedBanners.size > 1 && !pagerState.isScrollInProgress) {
             while (true) {
                 delay(4000)
-                val nextPage = (pagerState.currentPage + 1) % banners.size
+                val nextPage = (pagerState.currentPage + 1) % orderedBanners.size
                 pagerState.animateScrollToPage(
                     nextPage,
                     animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing)
@@ -77,7 +75,7 @@ fun BannerCarousel(
                 .fillMaxWidth()
                 .height(128.dp)
         ) { page ->
-            val banner = banners[page]
+            val banner = orderedBanners[page]
             val isCurrentPage = pagerState.currentPage == page
 
             // 3D Parallax & Depth transform based on page offset
@@ -109,13 +107,13 @@ fun BannerCarousel(
         }
 
         // Animated Dots Indicator
-        if (banners.size > 1) {
+        if (orderedBanners.size > 1) {
             Spacer(modifier = Modifier.height(10.dp))
             Row(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                banners.indices.forEach { index ->
+                orderedBanners.indices.forEach { index ->
                     val isSelected = pagerState.currentPage == index
                     val width by animateDpAsState(
                         targetValue = if (isSelected) 24.dp else 7.dp,
@@ -200,96 +198,6 @@ fun AnimatedBannerItemCard(
                 FallbackBannerCard(banner = banner)
             }
 
-            // Top Animated Floating Badge ("STARLITE PROMO")
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = PrimaryBlueDark.copy(alpha = 0.88f),
-                modifier = Modifier
-                    .padding(12.dp)
-.align(Alignment.TopStart)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.AutoAwesome,
-                        contentDescription = null,
-                        tint = AccentOrange,
-                        modifier = Modifier.size(12.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "STARLITE PROMO",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                    )
-                }
-            }
-
-            // Bottom Gradient Shadow & Info Overlay
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(68.dp)
-                    .align(Alignment.BottomCenter)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                Color.Black.copy(alpha = 0.82f)
-                            )
-                        )
-                    )
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                contentAlignment = Alignment.BottomStart
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        if (!banner.name.isNullOrBlank()) {
-                            Text(
-                                text = banner.name,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        if (!banner.description.isNullOrBlank() && !banner.description.equals(banner.name, ignoreCase = true)) {
-                            Text(
-                                text = banner.description,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color.White.copy(alpha = 0.88f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
-                    if (!banner.url.isNullOrBlank()) {
-                        Surface(
-                            shape = CircleShape,
-                            color = Color.White.copy(alpha = 0.25f),
-                            modifier = Modifier.size(24.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Default.OpenInNew,
-                                    contentDescription = "Buka Link",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
         }
     }
 }

@@ -51,7 +51,8 @@ fun QuickBillScreen(
     onViewCurrentPayment: () -> Unit,
     onReactivateClick: () -> Unit,
     onDismissReactivation: () -> Unit,
-    onNavigateToAccount: () -> Unit = {}
+    onNavigateToAccount: () -> Unit = {},
+    isLoggedIn: Boolean = false
 ) {
     val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
@@ -111,6 +112,13 @@ fun QuickBillScreen(
                 }
 
             }
+        }
+
+        // Banner promo tepat di bawah header, di atas form cek tagihan.
+        // Urutan carousel: 100RB pertama, Main Banner Super kedua.
+        if (state.banners.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            BannerCarousel(banners = state.banners)
         }
 
         // Kartu pembayaran belum selesai (tersimpan, bisa dilanjutkan)
@@ -225,57 +233,61 @@ fun QuickBillScreen(
         }
 
 
-        Spacer(modifier = Modifier.height(12.dp))
+        // Kartu masuk akun hanya untuk yang belum login; sudah login
+        // urusan akun lewat tab Akun, kartu ini hilang total.
+        if (!isLoggedIn) {
+            Spacer(modifier = Modifier.height(12.dp))
 
-        // Quick Account Navigation Banner
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = CardSurface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, BorderColor, RoundedCornerShape(16.dp))
-                .clickable(onClick = onNavigateToAccount)
-        ) {
-            Row(
+            // Quick Account Navigation Banner
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = CardSurface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .border(1.dp, BorderColor, RoundedCornerShape(16.dp))
+                    .clickable(onClick = onNavigateToAccount)
             ) {
-                Box(
+                Row(
                     modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(PrimaryBlueLight),
-                    contentAlignment = Alignment.Center
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(PrimaryBlueLight),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AccountCircle,
+                            contentDescription = null,
+                            tint = PrimaryBlue,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Masuk ke Akun Starlite",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = "Kelola paket, lihat profil, & riwayat invoice lengkap",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                    }
                     Icon(
-                        imageVector = Icons.Default.AccountCircle,
+                        imageVector = Icons.Default.ChevronRight,
                         contentDescription = null,
-                        tint = PrimaryBlue,
-                        modifier = Modifier.size(22.dp)
+                        tint = TextSecondary,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Masuk ke Akun Starlite",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = TextPrimary
-                    )
-                    Text(
-                        text = "Kelola paket, lihat profil, & riwayat invoice lengkap",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary
-                    )
-                }
-                Icon(
-                    imageVector = Icons.Default.ChevronRight,
-                    contentDescription = null,
-                    tint = TextSecondary,
-                    modifier = Modifier.size(20.dp)
-                )
             }
         }
 
@@ -381,12 +393,6 @@ fun QuickBillScreen(
                     }
                 }
             }
-        }
-
-        // Web Starlite Image Slider / Promo Carousel
-        if (state.banners.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(12.dp))
-            BannerCarousel(banners = state.banners)
         }
 
         // Error message if any (and not reactivation)
@@ -585,17 +591,29 @@ fun ConfirmationDataCard(
             DetailItem(label = "Nomor Telepon", value = customer.phoneNumber ?: "-")
 
             val activePkg = selectedPackage ?: customer.regionalPackage ?: customer.activeRegionalPackage
-            if (activePkg != null) {
-                DetailItem(label = "Paket Internet", value = activePkg.displayName ?: "-")
-
-                if (!activePkg.speedUpTo.isNullOrBlank()) {
-                    DetailItem(label = "Kecepatan", value = activePkg.speedUpTo)
-                }
-
-                if (activePkg.price != null && activePkg.price > 0) {
-                    val formatted = FormatUtil.formatRupiah(activePkg.price)
-                    DetailItem(label = "Total Tagihan", value = formatted, isHighlight = true)
-                }
+            // Nama paket bisa datang dari kandidat field lain di respons
+            // microsite atau dari daftar paket yang id-nya cocok. Bila tetap
+            // tidak ada, barisnya disembunyikan, bukan tampil strip.
+            val matchedPkg = availablePackages.firstOrNull {
+                !it.id.isNullOrBlank() && it.id == activePkg?.id
+            }
+            val packageName = activePkg?.displayName
+                ?: matchedPkg?.displayName
+                ?: customer.packageDisplayName
+            if (!packageName.isNullOrBlank()) {
+                DetailItem(label = "Paket Internet", value = packageName)
+            }
+            val speed = activePkg?.speedUpTo ?: matchedPkg?.speedUpTo
+            if (!speed.isNullOrBlank()) {
+                DetailItem(label = "Kecepatan", value = speed)
+            }
+            val price = activePkg?.price ?: matchedPkg?.price
+            if (price != null && price > 0) {
+                DetailItem(
+                    label = "Total Tagihan",
+                    value = FormatUtil.formatRupiah(price),
+                    isHighlight = true
+                )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
