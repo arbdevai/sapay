@@ -415,6 +415,8 @@ fun MainScreen(
                                 onShowNotification = { msg, type ->
                                     currentNotification = InAppNotificationData(message = msg, type = type)
                                 },
+                                paymentChannels = billingState.paymentChannels,
+                                onLoadPaymentChannels = { billingViewModel.loadPaymentChannels() },
                                 hasNotificationPermission = hasNotificationPermission,
                                 onRequestNotificationPermission = {
                                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

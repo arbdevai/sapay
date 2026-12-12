@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.arbdev.sapay.BuildConfig
 import com.arbdev.sapay.data.model.BillHistoryItem
+import com.arbdev.sapay.data.model.PaymentChannelGroup
 import com.arbdev.sapay.data.model.ReceiptData
 import com.arbdev.sapay.data.model.StoreConfig
 import com.arbdev.sapay.data.model.UserProfile
@@ -62,7 +63,9 @@ fun AccountScreen(
     onSaveStoreConfig: (StoreConfig) -> Unit = {},
     onShowNotification: (String, NotificationType) -> Unit = { _, _ -> },
     hasNotificationPermission: Boolean = false,
-    onRequestNotificationPermission: () -> Unit = {}
+    onRequestNotificationPermission: () -> Unit = {},
+    paymentChannels: List<PaymentChannelGroup> = emptyList(),
+    onLoadPaymentChannels: () -> Unit = {}
 ) {
     var passwordVisible by remember { mutableStateOf(false) }
     var resetPhoneInput by remember(state.phoneInput) { mutableStateOf(state.phoneInput) }
@@ -806,7 +809,54 @@ fun AccountScreen(
         val dueDate = formatIndonesianDate(item.dueDate, withTime = false)
         val customerId = state.profile?.customerId ?: state.phoneInput
         val customerName = state.profile?.name ?: ""
-        val amount = item.amount ?: item.regionalPackage?.price ?: 0.0
+        // Fee metode struk riwayat: barisnya wajib tampil. Nominal diambil
+        // berurutan dari selisih total riwayat terhadap harga paket, lalu
+        // rumus fee channel yang cocok dengan metode transaksi settle.
+        LaunchedEffect(item.id, item.code) { onLoadPaymentChannels() }
+        val invoiceAmount = item.amount ?: 0.0
+        val packagePrice = item.regionalPackage?.price ?: 0.0
+        val methodLabel = settledTx?.methodLabel ?: ""
+        fun normalize(text: String) = text.lowercase().filter { it.isLetterOrDigit() }
+        val normalizedMethod = normalize(methodLabel)
+        val matchedChannel = if (normalizedMethod.isBlank()) null else {
+            paymentChannels.flatMap { group ->
+                group.paymentChannels.map { channel -> group to channel }
+            }.firstOrNull { (group, channel) ->
+                val candidates = listOfNotNull(channel.name, channel.codeBank, group.name)
+                    .map { normalize(it) }.filter { it.isNotBlank() }
+                candidates.any { candidate ->
+                    candidate == normalizedMethod ||
+                        normalizedMethod.contains(candidate) ||
+                        candidate.contains(normalizedMethod)
+                }
+            }?.second
+        }
+        val baseForFee = when {
+            packagePrice > 0.0 -> packagePrice
+            invoiceAmount > 0.0 -> invoiceAmount
+            else -> 0.0
+        }
+        val feeFromChannel = matchedChannel?.let { channelFeeAmount(it, baseForFee) } ?: 0.0
+        val packageAmount: Double
+        val channelFee: Double
+        when {
+            invoiceAmount > 0.0 && packagePrice > 0.0 && invoiceAmount > packagePrice -> {
+                // Nominal riwayat sudah termasuk fee metode.
+                packageAmount = packagePrice
+                channelFee = invoiceAmount - packagePrice
+            }
+            feeFromChannel > 0.0 -> {
+                // Nominal riwayat adalah harga paket; fee metode ditambahkan
+                // agar total Starlite sama dengan yang dibayar pelanggan.
+                packageAmount = baseForFee
+                channelFee = feeFromChannel
+            }
+            else -> {
+                packageAmount = if (invoiceAmount > 0.0) invoiceAmount else packagePrice
+                channelFee = 0.0
+            }
+        }
+        val amount = packageAmount + channelFee
 
         ReceiptPreviewModal(
             receiptData = ReceiptData(
@@ -821,12 +871,12 @@ fun AccountScreen(
                 packageName = packageName,
                 billingPeriod = if (dueDate != "-") dueDate else "",
                 billingPeriodLabel = "Jatuh Tempo",
-                packageAmount = amount,
-                channelFee = 0.0,
-                channelFeeKnown = false,
+                packageAmount = packageAmount,
+                channelFee = channelFee,
+                channelFeeKnown = true,
                 customAdminFee = storeConfig.customAdminFee,
                 totalAmount = amount + storeConfig.customAdminFee,
-                paymentMethod = settledTx?.methodLabel ?: "",
+                paymentMethod = methodLabel,
                 status = "LUNAS",
                 footerMessage = storeConfig.storeFooter
             ),
